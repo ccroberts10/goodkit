@@ -189,7 +189,7 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
   <div class="nav-links" id="navLinks" style="display:flex;gap:8px;">
     <a href="/about" class="btn btn-ghost btn-sm">About</a>
     <a href="/sell-your-gear" class="btn btn-ghost btn-sm">Sell Gear</a>
-    <a href="goodkit-seller-portal.html" class="btn btn-primary btn-sm">My Portal</a>
+    <a href="/portal" class="btn btn-primary btn-sm">My Portal</a>
   </div>
   <button class="nav-hamburger" id="navHamburger" aria-label="Menu" onclick="toggleNav()">
     <span></span><span></span><span></span>
@@ -352,7 +352,7 @@ function renderGrid(listings){
     grid.innerHTML=`<div class="empty" style="grid-column:1/-1">
       <div style="font-size:32px;margin-bottom:10px;">🔍</div>
       <strong>Nothing here yet.</strong><br>
-      <a href="goodkit-seller-portal.html" style="color:var(--orange);font-weight:600;">List the first item →</a>
+      <a href="/portal" style="color:var(--orange);font-weight:600;">List the first item →</a>
     </div>`;
     return;
   }
@@ -464,7 +464,7 @@ function renderModal(l){
     <div class="modal-fine">seller keeps 85% · secured by Stripe · <a href="/listing/${l.id}-${encodeURIComponent((l.title||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''))}" style="color:var(--muted);text-decoration:underline;" onclick="event.stopPropagation()">view listing page ↗</a></div>
     <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;padding:7px 12px;background:rgba(26,107,60,0.07);border-radius:6px;border:1px solid rgba(26,107,60,0.18);">
       <span style="font-size:14px;">🛡️</span>
-      <span style="font-size:11px;color:#1A6B3C;font-weight:600;">72-hour buyer protection — <a href="/flag-purchase.html" style="color:#1A6B3C;" onclick="event.stopPropagation()">learn more</a></span>
+      <span style="font-size:11px;color:#1A6B3C;font-weight:600;">72-hour buyer protection — <a href="/flag-purchase" style="color:#1A6B3C;" onclick="event.stopPropagation()">learn more</a></span>
     </div>
     <div style="display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap;">
       <button onclick="copyListingLink('${l.id}')" style="display:flex;align-items:center;gap:5px;background:none;border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:11px;color:var(--ink-soft);cursor:pointer;">🔗 Copy link</button>
