@@ -1,11 +1,11 @@
 {
-  "name": "GoodKit",
-  "short_name": "GoodKit",
-  "description": "Buy and sell used bike gear",
+  "name": "Heirloom",
+  "short_name": "Heirloom",
+  "description": "Native American art, documented resale",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#121212",
-  "theme_color": "#FF5C1A",
+  "background_color": "#1B1613",
+  "theme_color": "#1B1613",
   "orientation": "portrait-primary",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
@@ -17,5 +17,5 @@
   "screenshots": [
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "form_factor": "narrow" }
   ],
-  "categories": ["shopping", "sports"]
+  "categories": ["shopping"]
 }

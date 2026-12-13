@@ -97,9 +97,9 @@ async function createShippingLabel({ fromAddress, toAddress, weightOz, listingTi
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const BASE_URL = process.env.BASE_URL || 'https://good-kit.com';
+const BASE_URL = process.env.BASE_URL || 'https://heirloomtrades.com';
 const resend = new Resend(process.env.RESEND_API_KEY);
-const FROM_EMAIL = 'marketplace@good-kit.com';
+const FROM_EMAIL = 'marketplace@heirloomtrades.com';
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'ccroberts10@gmail.com';
 
 const r2 = new S3Client({
@@ -238,7 +238,7 @@ db.exec(`
   // Shippo tracking webhook integration
   `ALTER TABLE sales ADD COLUMN shippo_tracker_id TEXT DEFAULT NULL`,
   `ALTER TABLE sales ADD COLUMN delivered_at TEXT DEFAULT NULL`,
-  // IMBA trail donation: 10% of GoodKit's platform fee, tracked per sale
+  // Giving: 10% of Heirloom's platform fee goes to the Native Arts and Cultures Foundation, tracked per sale (column name kept for DB compatibility)
   `ALTER TABLE sales ADD COLUMN trail_donation INTEGER DEFAULT 0`,
 ].forEach(sql => { try { db.exec(sql); } catch(e) {} });
 
@@ -358,7 +358,7 @@ db.exec(`
   );
 `);
 
-// Pro consignment items table — GoodKit posts gear dropped off by local pros
+// Pro consignment items table — Heirloom posts gear dropped off by local pros
 db.exec(`
   CREATE TABLE IF NOT EXISTS pro_consign_items (
     id TEXT PRIMARY KEY,
@@ -490,7 +490,7 @@ db.exec(`
     name TEXT NOT NULL,
     tagline TEXT DEFAULT '',
     logo_url TEXT DEFAULT '',
-    accent_color TEXT DEFAULT '#FF5C1A',
+    accent_color TEXT DEFAULT '#C8613F',
     created_at TEXT DEFAULT (datetime('now'))
   );
   CREATE TABLE IF NOT EXISTS rep_pages (
@@ -591,6 +591,41 @@ try {
 
 // DBP stripe_account_id migration removed — was incorrectly clearing all Stripe IDs on every deploy
 
+// ── TRUST LAYER ──────────────────────────────────────────────────────────────
+// Provenance fields, Indian Arts and Crafts Act attestation, prohibited-item screen,
+// and a human review step. Listings start as 'pending_review' and go live only on approval.
+[
+  `ALTER TABLE listings ADD COLUMN maker_name TEXT`,
+  `ALTER TABLE listings ADD COLUMN tribe_affiliation TEXT`,
+  `ALTER TABLE listings ADD COLUMN maker_status TEXT DEFAULT 'unverified'`,
+  `ALTER TABLE listings ADD COLUMN year_made TEXT`,
+  `ALTER TABLE listings ADD COLUMN provenance TEXT`,
+  `ALTER TABLE listings ADD COLUMN materials TEXT`,
+  `ALTER TABLE listings ADD COLUMN dimensions TEXT`,
+  `ALTER TABLE listings ADD COLUMN iaca_attested INTEGER DEFAULT 0`,
+  `ALTER TABLE listings ADD COLUMN iaca_attested_at TEXT`,
+  `ALTER TABLE listings ADD COLUMN review_notes TEXT`,
+  `ALTER TABLE listings ADD COLUMN reviewed_at TEXT`,
+].forEach(sql => { try { db.exec(sql); } catch (e) { /* column already exists */ } });
+
+// Items that cannot be listed. Matched against the seller's own text.
+const PROHIBITED_PATTERNS = [
+  { re: /\b(eagle|hawk|owl|falcon)\b[^.]{0,30}\bfeathers?\b|\bfeathers?\b[^.]{0,30}\b(eagle|hawk|owl|falcon)\b/i, why: 'Eagle and other protected migratory bird feathers cannot be sold.' },
+  { re: /\bhuman (remains|bones?|skull|hair)\b|\bburial\b|\bgrave ?goods?\b|\bfunerary\b|\bskeleton\b/i, why: 'Human remains and burial or funerary items cannot be listed.' },
+  { re: /\b(sacred|medicine) bundle\b|\bceremonial (mask|regalia|object)s?\b|\bsacred (object|item)s?\b/i, why: 'Sacred and ceremonial objects are not accepted.' },
+];
+function screenProhibited(...fields) {
+  const text = fields.filter(Boolean).join(' \n ');
+  for (const p of PROHIBITED_PATTERNS) if (p.re.test(text)) return p.why;
+  return null;
+}
+// Claims we cannot verify from a seller's say-so alone; flagged for the reviewer.
+function flagClaims(...fields) {
+  const text = fields.filter(Boolean).join(' ');
+  const hits = text.match(/\b(authentic|genuine|certified|guaranteed|handmade by|museum[- ]quality)\b/ig);
+  return hits ? [...new Set(hits.map(h => h.toLowerCase()))] : [];
+}
+
 // ── SHIPPING LABEL TIERS ─────────────────────────────────────────────────────
 // Flat-rate tiers (cents). These are what we CHARGE buyers.
 // Actual EasyPost label cost will be less — margin is platform revenue.
@@ -640,12 +675,12 @@ function detectBrand(title, keywords) {
 
 // ── FEE STRUCTURE ────────────────────────────────────────────────────────────
 // Three-tier model:
-//   Individual sellers:  85% seller / 15% GoodKit (13% platform + 2% CCX if applicable)
-//   Founding sellers:    90% seller / 10% GoodKit (locked in for life, first 50 accounts)
-//   Shop / pro athlete:  65% seller / 35% GoodKit
-//   Pro consign (drop-off): 75% athlete / 25% GoodKit (GoodKit posts, athlete drops off)
+//   Individual sellers:  85% seller / 15% Heirloom (13% platform + 2% CCX if applicable)
+//   Founding sellers:    90% seller / 10% Heirloom (locked in for life, first 50 accounts)
+//   Shop / pro athlete:  65% seller / 35% Heirloom
+//   Pro consign (drop-off): 75% athlete / 25% Heirloom (Heirloom posts, athlete drops off)
 // Shipping passes through at cost (flat tier price charged to buyer).
-// Stripe fee (~2.9% + $0.30) comes out of GoodKit's platform share.
+// Stripe fee (~2.9% + $0.30) comes out of Heirloom's platform share.
 const FOUNDING_SELLER_CAP = 50;
 function getFoundingSellerCount() {
   const r1 = db.prepare("SELECT COUNT(*) as n FROM seller_sessions WHERE seller_tier='founding'").get();
@@ -688,13 +723,21 @@ function calculateSplit(itemPriceCents, shippingCents, ccxCode, accountType, sel
 app.use(cors({
   origin: [
     'https://goodkit.com', 'https://www.goodkit.com',
-    'https://good-kit.com', 'https://www.good-kit.com',
+    'https://heirloomtrades.com', 'https://www.heirloomtrades.com',
     'http://localhost:3000'
   ],
   credentials: true
 }));
 app.use('/webhook', express.raw({ type: 'application/json' }));
 app.use(express.json());
+// Retired cycling-era features (CCX teams, communities): routes and pages disabled.
+app.use((req, res, next) => {
+  if (/^\/(ccx|community|communities|admin\/ccx|admin\/communities|api\/communities)(\/|$)/i.test(req.path) ||
+      /goodkit-(ccx|community)/i.test(req.path)) {
+    return res.status(404).send('Not found');
+  }
+  next();
+});
 
 // Tell crawlers not to index API responses
 app.use((req, res, next) => {
@@ -759,17 +802,17 @@ async function sendEmail(to, subject, html) {
   catch(err) { console.error('Email error:', err.message); }
 }
 
-// GoodKit brand: Trail Burn #FF5C1A, Paper #F5F0E8, Gravel ink #1A1A14
+// Heirloom brand: Trail Burn #C8613F, Paper #F5F0E8, Gravel ink #1A1A14
 function emailTemplate(title, body) {
   return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#F5F0E8;">
     <div style="background:#1A1A14;padding:28px 32px;">
-      <p style="font-size:11px;letter-spacing:0.25em;text-transform:uppercase;color:#666;margin:0 0 6px;">GoodKit</p>
+      <p style="font-size:11px;letter-spacing:0.25em;text-transform:uppercase;color:#666;margin:0 0 6px;">Heirloom</p>
       <h1 style="font-size:22px;color:#F5F0E8;margin:0;font-weight:400;">${title}</h1>
     </div>
     <div style="padding:28px 32px;">${body}</div>
     <div style="background:#E8E0D0;padding:16px 32px;">
       <p style="font-size:11px;color:#888;margin:0;">
-        good-kit.com · <a href="${BASE_URL}" style="color:#FF5C1A;">it's supposed to be fun.</a>
+        heirloomtrades.com · <a href="${BASE_URL}" style="color:#C8613F;">it's supposed to be fun.</a>
       </p>
     </div>
   </div>`;
@@ -783,46 +826,46 @@ async function sendPartnerWelcome({ to, recipientName, entityName, entityType, l
     shop:             { label: 'Bike Shop Partner', fee: '65% of each sale' },
     pro_athlete:      { label: 'Verified Pro Athlete Shop', fee: '85% of each sale' },
     consign_athlete:  { label: 'Pro Consignment Partner', fee: '75% of each sale' },
-    ccx_team:         { label: 'CCX Team Partner', fee: '85% seller keeps · 2% to your team fund · 13% GoodKit' },
+    ccx_team:         { label: 'CCX Team Partner', fee: '85% seller keeps · 2% to your team fund · 13% Heirloom' },
   };
   const { label, fee } = typeLabels[entityType] || { label: 'Partner', fee: '' };
 
-  await sendEmail(to, `Welcome to GoodKit — ${entityName}`, emailTemplate(`Welcome to the team, ${recipientName}! 🚴`, `
+  await sendEmail(to, `Welcome to Heirloom — ${entityName}`, emailTemplate(`Welcome to the team, ${recipientName}! ◉`, `
     <p style="font-size:15px;color:#1A1A14;line-height:1.8;margin:0 0 20px;">
-      You're now a <strong>${label}</strong> on <strong>GoodKit</strong> — the marketplace built for cyclists, by cyclists.
+      You're now a <strong>${label}</strong> on <strong>Heirloom</strong> — the marketplace built for cyclists, by cyclists.
     </p>
 
-    <div style="background:#E8E0D0;padding:18px 22px;margin-bottom:20px;border-left:4px solid #FF5C1A;">
+    <div style="background:#E8E0D0;padding:18px 22px;margin-bottom:20px;border-left:4px solid #C8613F;">
       <p style="font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin:0 0 4px;">Your payout</p>
       <p style="font-size:16px;font-weight:700;color:#1A1A14;margin:0;">${fee}</p>
     </div>
 
     <p style="font-size:14px;color:#555;line-height:1.8;margin:0 0 16px;">
-      <strong>What GoodKit is:</strong> A national marketplace for quality used cycling gear — bikes, components, apparel, accessories. We vet sellers, handle payments securely, generate shipping labels, and protect buyers — so the community can buy and sell with real confidence.
+      <strong>What Heirloom is:</strong> A national marketplace for quality used cycling gear — bikes, components, apparel, accessories. We vet sellers, handle payments securely, generate shipping labels, and protect buyers — so the community can buy and sell with real confidence.
     </p>
 
     <p style="font-size:14px;color:#555;line-height:1.8;margin:0 0 16px;">
-      <strong>Our mission:</strong> 2% of every transaction goes back to causes our users care about — cycling clubs, teams, trail advocacy groups, and programs that grow the sport. That 2% always comes out of our cut, never yours.
+      <strong>Our giving:</strong> 10% of Heirloom's fee goes to the Native Arts and Cultures Foundation, a Native-led nonprofit supporting Native artists. It comes out of our cut, never yours.
     </p>
 
     ${loginLink ? `
     <p style="font-size:14px;color:#555;margin:0 0 8px;"><strong>Your seller dashboard:</strong></p>
-    <a href="${loginLink}" style="display:inline-block;background:#FF5C1A;color:white;padding:12px 24px;font-size:14px;font-weight:600;text-decoration:none;margin-bottom:24px;">Access Your Dashboard →</a>
+    <a href="${loginLink}" style="display:inline-block;background:#C8613F;color:white;padding:12px 24px;font-size:14px;font-weight:600;text-decoration:none;margin-bottom:24px;">Access Your Dashboard →</a>
     ` : ''}
 
-    <div style="background:#FFF8F5;border:2px dashed #FF5C1A;padding:18px 22px;margin-bottom:20px;">
-      <p style="font-size:13px;font-weight:700;color:#FF5C1A;margin:0 0 8px;">📸 One thing we need from you</p>
+    <div style="background:#FFF8F5;border:2px dashed #C8613F;padding:18px 22px;margin-bottom:20px;">
+      <p style="font-size:13px;font-weight:700;color:#C8613F;margin:0 0 8px;">📸 One thing we need from you</p>
       <p style="font-size:13px;color:#555;line-height:1.7;margin:0 0 12px;">
         Send us your <strong>logo or badge artwork</strong> — a PNG or SVG works great. We'll display it on your profile page and badge so buyers know exactly who they're buying from. This builds real trust with your community.
       </p>
       <p style="font-size:13px;color:#555;margin:0;">
-        Just reply to this email with your artwork attached, or send it to <a href="mailto:hello@good-kit.com" style="color:#FF5C1A;">hello@good-kit.com</a> with your team/shop name in the subject line.
+        Just reply to this email with your artwork attached, or send it to <a href="mailto:hello@heirloomtrades.com" style="color:#C8613F;">hello@heirloomtrades.com</a> with your team/shop name in the subject line.
       </p>
     </div>
 
     <p style="font-size:13px;color:#888;line-height:1.7;margin:0;">
       Questions? Reply here anytime. We're a small team and we read every message.<br>
-      — Casey &amp; Sam, GoodKit
+      — Casey &amp; Sam, Heirloom
     </p>
   `));
 }
@@ -838,14 +881,14 @@ async function fireListingAlerts(listing) {
       if (!priceMatch || !categoryMatch || !conditionMatch) continue;
       const unsubUrl = `${BASE_URL}/marketplace?unsubscribe=${alert.unsubscribe_token}`;
       await sendEmail(alert.email, `New listing: ${listing.title}`, emailTemplate('New Listing Alert',
-        `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 16px;">A new item matching your alert just dropped on GoodKit.</p>
+        `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 16px;">A new item matching your alert just dropped on Heirloom.</p>
          <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;">
            <p style="font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin:0 0 4px;">${listing.category}</p>
            <p style="font-size:20px;font-weight:700;color:#1A1A14;margin:0 0 4px;">${listing.title}</p>
            <p style="font-size:13px;color:#888;margin:0 0 12px;">${listing.condition}</p>
-           <p style="font-size:28px;font-weight:900;color:#FF5C1A;margin:0;">$${(listing.price/100).toFixed(0)}</p>
+           <p style="font-size:28px;font-weight:900;color:#C8613F;margin:0;">$${(listing.price/100).toFixed(0)}</p>
          </div>
-         <a href="${BASE_URL}/shop" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">View Listing →</a>
+         <a href="${BASE_URL}/shop" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">View Listing →</a>
          <p style="font-size:11px;color:#aaa;margin:20px 0 0;"><a href="${unsubUrl}" style="color:#aaa;">Unsubscribe</a></p>`
       ));
     }
@@ -907,21 +950,27 @@ app.post('/ai/analyze-listing', upload.single('photo'), async (req, res) => {
           },
           {
             type: 'text',
-            text: `You are an expert at listing used cycling gear for sale. Analyze this photo and generate a marketplace listing.
+            text: `You are helping a seller draft a marketplace listing for Native American art. Analyze this photo and describe ONLY what is visibly present.
+
+STRICT RULES (these protect sellers and buyers under the federal Indian Arts and Crafts Act):
+- Never state or guess the maker, artist, tribe, or pueblo from appearance alone. Only mention a name if a signature, tag, or label is clearly legible in the photo, and then phrase it as "appears to be signed ..." (unverified).
+- Never use the words "authentic", "genuine", "certified", or "handmade by" unless supplied by the seller. You cannot verify authenticity from a photo.
+- Describe form, materials you can see, technique cues, markings, and condition (chips, cracks, repairs, wear) honestly.
 
 Return ONLY valid JSON with these exact fields:
 {
-  "title": "concise product title (brand + model + key spec, 4-8 words)",
-  "category": "one of: Chains, Cassettes, Chainrings, Derailleurs, Shifters, Cranks, Bottom Brackets, Cables & Housing, Brake Levers, Brake Calipers, Rotors, Brake Pads, Brake Hoses, Handlebars, Stems, Grips, Bar Tape, Headsets, Saddles, Seatposts, Dropper Posts, Flat Pedals, Clipless Pedals, Forks, Rear Shocks, Suspension Parts, Wheels, Tires, Tubes, Hubs, Rims, Jerseys, Bibs & Shorts, Jackets, Base Layers, Socks, Gloves, Helmets, Pads & Protection, MTB Shoes, Road Shoes, Casual Cycling Shoes, Hydration Packs, Frame Bags, Saddle Bags, Handlebar Bags, Backpacks, Hip Packs, Tools, Stands & Workstands, Pumps, Lube & Cleaners, Electronics, Lights, Bike Computers, GPS Units, Heart Rate Monitors, Power Meters, Sensors & Accessories, Smart Trainers, Sunglasses, Goggles, Frames, Complete Bikes, Other",
+  "title": "concise descriptive title (object type + visible style/material + key feature, 4-8 words; no maker or tribe unless a legible signature is visible)",
+  "category": "one of: Acoma Pottery, Hopi Pottery, Santa Clara Pottery, San Ildefonso Pottery, Zuni Pottery, Micaceous Pottery, Other Pueblo Pottery, Bracelets & Cuffs, Rings, Necklaces, Earrings, Zuni Inlay & Needlepoint, Heishi & Beadwork Jewelry, Concho Belts & Buckles, Navajo Rugs, Navajo Weavings, Blankets & Textiles, Baskets, Katsina Carvings, Fetishes & Carvings, Paintings, Prints & Drawings, Beadwork, Other (choose a category only when the style is clearly visible; otherwise Other)",
   "condition": "one of: New, Like New, Good, Fair, Poor",
-  "description": "2-4 sentences describing what you see — brand, model, visible condition, notable features. Be honest about any visible wear.",
-  "keywords": "comma-separated search terms: brand, model, size/spec details, compatible standards",
+  "description": "2-4 sentences describing only what is visible: form, size cues, materials, decoration, markings, and any visible damage or repair. Be honest about wear. Do not claim a maker, tribe, age, or authenticity.",
+  "keywords": "comma-separated search terms: object type, visible materials, visible style terms, any legible signature text",
+  "seller_must_confirm": "comma-separated list of facts the seller must supply and document: maker/artist, tribe or pueblo, approximate year, provenance, materials, dimensions",
   "price_min": estimated low end resale price in USD as integer,
   "price_max": estimated high end resale price in USD as integer,
-  "price_note": "one sentence explaining the price estimate"
+  "price_note": "one sentence explaining the price estimate; note that maker, age, and provenance heavily affect value"
 }
 
-If you cannot identify the item clearly, still return JSON but set title to "Used Cycling Component" and category to "Other".
+If you cannot identify the item clearly, still return JSON but set title to "Native American Art Item" and category to "Other".
 
 IMPORTANT: Return raw JSON only — no markdown, no code fences, no explanation. Start your response with { and end with }.`
           }
@@ -968,15 +1017,13 @@ app.get('/shop', (req, res) => res.sendFile(path.join(__dirname, 'goodkit-market
 app.get('/marketplace', (req, res) => res.sendFile(path.join(__dirname, 'goodkit-marketplace.html')));
 app.get('/sell',            (req, res) => res.redirect(301, '/sell-your-gear'));
 app.get('/sell-your-gear.html', (req, res) => res.redirect(301, '/sell-your-gear'));
-app.get('/rez-grvl',       (req, res) => res.sendFile(path.join(__dirname, 'rez-grvl.html')));
-app.get('/rez-gravel',     (req, res) => res.redirect(301, '/rez-grvl'));
 app.get('/portal',         (req, res) => res.sendFile(path.join(__dirname, 'goodkit-seller-portal.html')));
 app.get('/sell-your-gear', (req, res) => res.sendFile(path.join(__dirname, 'sell-your-gear.html')));
 app.get('/about',          (req, res) => res.sendFile(path.join(__dirname, 'about.html')));
 app.get('/terms',          (req, res) => res.sendFile(path.join(__dirname, 'terms.html')));
 app.get('/privacy',        (req, res) => res.sendFile(path.join(__dirname, 'privacy.html')));
 app.get('/seller-portal',  (req, res) => res.sendFile(path.join(__dirname, 'goodkit-seller-portal.html')));
-app.get('/health', (req, res) => res.json({ status: 'GoodKit Marketplace running' }));
+app.get('/health', (req, res) => res.json({ status: 'Heirloom Marketplace running' }));
 
 // Seller onboarding via Stripe Connect Express
 app.post('/seller/onboard', async (req, res) => {
@@ -995,7 +1042,7 @@ app.post('/seller/onboard', async (req, res) => {
       business_profile: {
         url: BASE_URL,
         mcc: '5941',
-        product_description: 'Used cycling components, apparel, and gear sold through GoodKit marketplace'
+        product_description: 'Used cycling components, apparel, and gear sold through Heirloom marketplace'
       },
       settings: { payouts: { schedule: { interval: 'manual' } } },
       metadata: { seller_name: name, seller_email: email }
@@ -1047,7 +1094,7 @@ app.get('/seller/status/:accountId', async (req, res) => {
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
-// Magic link auth — seller only (no staff role in GoodKit)
+// Magic link auth — seller only (no staff role in Heirloom)
 app.post('/seller/magic-link', async (req, res) => handleMagicLink(req, res));
 app.post('/seller/auth/request',  async (req, res) => handleMagicLink(req, res));
 
@@ -1062,9 +1109,9 @@ app.post('/buyer/magic-link', async (req, res) => {
     db.prepare("INSERT INTO seller_sessions (id, email, token, role, expires_at) VALUES (?, ?, ?, 'buyer', ?)").run(uuidv4(), emailClean, token, expiresAt);
     const returnUrl = listingId ? `/listing/${listingId}?buyerToken=${token}` : `/shop?buyerToken=${token}`;
     const link = `${BASE_URL}${returnUrl}`;
-    await sendEmail(email, 'Your GoodKit checkout link', emailTemplate('Complete your purchase',
+    await sendEmail(email, 'Your Heirloom checkout link', emailTemplate('Complete your purchase',
       `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 20px;">Click below to continue to checkout. Link expires in 30 minutes.</p>
-       <a href="${link}" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Continue to checkout →</a>
+       <a href="${link}" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Continue to checkout →</a>
        <p style="font-size:12px;color:#888;margin:20px 0 0;">If you didn't request this, ignore this email.</p>`
     ));
     res.json({ success: true });
@@ -1117,9 +1164,9 @@ async function handleMagicLink(req, res) {
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     db.prepare("INSERT INTO seller_sessions (id, email, token, role, expires_at) VALUES (?, ?, ?, 'seller', ?)").run(uuidv4(), emailClean, token, expiresAt);
     const link = `${BASE_URL}/sell?token=${token}`;
-    await sendEmail(email, 'Your GoodKit Seller Portal Login', emailTemplate('Seller Portal Access',
+    await sendEmail(email, 'Your Heirloom Seller Portal Login', emailTemplate('Seller Portal Access',
       `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 20px;">Click below to access your seller portal. Link expires in 30 minutes.</p>
-       <a href="${link}" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Access Portal →</a>
+       <a href="${link}" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Access Portal →</a>
        <p style="font-size:12px;color:#888;margin:20px 0 0;">If you didn't request this, ignore this email.</p>`
     ));
     res.json({ success: true, message: 'Login link sent to ' + email });
@@ -1190,11 +1237,11 @@ app.post('/seller/wallet/payout', async (req, res) => {
     // Log wallet debit event (zeroes out balance)
     db.prepare("INSERT INTO seller_wallet_events (id,seller_email,amount,type,description) VALUES (?,?,?,?,?)").run(uuidv4(), session.email, -balance, 'payout_request', `Payout request ${reqId}`);
     // Alert admin
-    await sendEmail(NOTIFY_EMAIL, `[GoodKit] Payout Request: ${session.email}`,
+    await sendEmail(NOTIFY_EMAIL, `[Heirloom] Payout Request: ${session.email}`,
       `Seller: ${session.email}\nAmount: $${(balance/100).toFixed(2)}\nRequest ID: ${reqId}\n\nProcess via Stripe or bank transfer, then mark complete:\nPOST /admin/wallet/complete-payout?adminKey=KEY&requestId=${reqId}`
     ).catch(()=>{});
     // Confirm to seller
-    await sendEmail(session.email, 'GoodKit Payout Requested', emailTemplate('Payout Requested',
+    await sendEmail(session.email, 'Heirloom Payout Requested', emailTemplate('Payout Requested',
       `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 20px;">Your payout of <strong>$${(balance/100).toFixed(2)}</strong> has been requested. We'll process it within 1–2 business days and send you a confirmation.</p>`
     )).catch(()=>{});
     res.json({ success: true, amount: balance, message: `Payout of $${(balance/100).toFixed(2)} requested. Processing within 1–2 business days.` });
@@ -1222,7 +1269,7 @@ app.post('/admin/wallet/complete-payout', async (req, res) => {
         amount:      pr.amount,
         currency:    'usd',
         destination: sellerListing.stripe_account_id,
-        description: `GoodKit wallet payout — request ${requestId}`
+        description: `Heirloom wallet payout — request ${requestId}`
       });
       stripeTransferId = transfer.id;
     }
@@ -1230,7 +1277,7 @@ app.post('/admin/wallet/complete-payout', async (req, res) => {
     db.prepare("UPDATE seller_payout_requests SET status='paid', processed_at=datetime('now'), stripe_transfer_id=? WHERE id=?").run(stripeTransferId || null, requestId);
 
     // Email seller confirmation
-    await sendEmail(pr.seller_email, 'GoodKit Payout Sent', emailTemplate('Your Payout Is On Its Way',
+    await sendEmail(pr.seller_email, 'Heirloom Payout Sent', emailTemplate('Your Payout Is On Its Way',
       `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 20px;">Your payout of <strong>$${(pr.amount/100).toFixed(2)}</strong> has been sent${stripeTransferId ? ' via Stripe' : ''}. It typically arrives within 1–3 business days.</p>`
     )).catch(()=>{});
 
@@ -1266,7 +1313,7 @@ app.get('/brand/:slug', (req, res) => {
       ORDER BY created_at DESC
     `).all(brandName, `%${slug.replace(/-/g,' ')}%`);
     res.json({
-      brand: brandPage || { slug, name: brandName, tagline: '', logo_url: '', accent_color: '#FF5C1A' },
+      brand: brandPage || { slug, name: brandName, tagline: '', logo_url: '', accent_color: '#C8613F' },
       listings: listings.map(l => ({ ...l, photos: JSON.parse(l.photos || '[]'), price: l.price / 100 })),
       count: listings.length
     });
@@ -1294,9 +1341,9 @@ app.post('/admin/brand', (req, res) => {
     if (!slug || !name) return res.status(400).json({ error: 'slug and name required' });
     const existing = db.prepare("SELECT id FROM brand_pages WHERE slug=?").get(slug);
     if (existing) {
-      db.prepare("UPDATE brand_pages SET name=?,tagline=?,logo_url=?,accent_color=? WHERE slug=?").run(name, tagline||'', logo_url||'', accent_color||'#FF5C1A', slug);
+      db.prepare("UPDATE brand_pages SET name=?,tagline=?,logo_url=?,accent_color=? WHERE slug=?").run(name, tagline||'', logo_url||'', accent_color||'#C8613F', slug);
     } else {
-      db.prepare("INSERT INTO brand_pages (id,slug,name,tagline,logo_url,accent_color) VALUES (?,?,?,?,?,?)").run(uuidv4(), slug, name, tagline||'', logo_url||'', accent_color||'#FF5C1A');
+      db.prepare("INSERT INTO brand_pages (id,slug,name,tagline,logo_url,accent_color) VALUES (?,?,?,?,?,?)").run(uuidv4(), slug, name, tagline||'', logo_url||'', accent_color||'#C8613F');
     }
     res.json({ success: true });
   } catch(err) { res.status(500).json({ error: err.message }); }
@@ -1366,14 +1413,14 @@ app.get('/listing/action', async (req, res) => {
     if (!row) return res.status(410).send(`
       <html><body style="font-family:sans-serif;text-align:center;padding:60px 20px;">
         <h2>Link expired or already used</h2>
-        <p>Visit <a href="https://good-kit.com/sell">your seller portal</a> to manage your listings.</p>
+        <p>Visit <a href="https://heirloomtrades.com/sell">your seller portal</a> to manage your listings.</p>
       </body></html>
     `);
     if (new Date(row.expires_at) < new Date()) {
       return res.status(410).send(`
         <html><body style="font-family:sans-serif;text-align:center;padding:60px 20px;">
           <h2>This link has expired</h2>
-          <p>Visit <a href="https://good-kit.com/sell">your seller portal</a> to manage your listings.</p>
+          <p>Visit <a href="https://heirloomtrades.com/sell">your seller portal</a> to manage your listings.</p>
         </body></html>
       `);
     }
@@ -1411,21 +1458,21 @@ app.get('/listing/action', async (req, res) => {
       mark_sold:       `Your listing for <strong>${listing ? listing.title : 'your item'}</strong> has been marked as sold. Nice work!`,
       reactivate:      `✓ Your listing for <strong>${listing ? listing.title : 'your item'}</strong> has been reactivated for another 30 days.`
     };
-    const portalUrl = `https://good-kit.com/seller-portal?token=${sessionToken}`;
+    const portalUrl = `https://heirloomtrades.com/seller-portal?token=${sessionToken}`;
 
     res.send(`
       <html>
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>GoodKit</title>
+        <title>Heirloom</title>
         <style>
           body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f8f8f5;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;box-sizing:border-box;}
           .card{background:#fff;border-radius:12px;padding:40px 32px;max-width:420px;width:100%;text-align:center;box-shadow:0 2px 16px rgba(0,0,0,0.08);}
           .icon{font-size:48px;margin-bottom:16px;}
           h2{margin:0 0 12px;font-size:22px;color:#1a1a14;}
           p{color:#666;font-size:15px;line-height:1.6;margin:0 0 24px;}
-          a.btn{display:inline-block;background:#FF5C1A;color:#fff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;}
+          a.btn{display:inline-block;background:#C8613F;color:#fff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;}
           .logo{font-size:13px;color:#aaa;margin-top:24px;}
         </style>
         <meta http-equiv="refresh" content="4; url=${portalUrl}">
@@ -1437,14 +1484,14 @@ app.get('/listing/action', async (req, res) => {
           <p>${messages[action] || ''}</p>
           <p style="font-size:13px;color:#aaa;margin-bottom:16px;">Taking you to your portal in a moment…</p>
           <a class="btn" href="${portalUrl}">Go to Seller Portal →</a>
-          <div class="logo">GoodKit · good-kit.com</div>
+          <div class="logo">Heirloom · heirloomtrades.com</div>
         </div>
       </body>
       </html>
     `);
   } catch(err) {
     console.error('[listing/action] ERROR:', err.message, err.stack);
-    res.status(500).send(`Something went wrong (${err.message}). Please visit <a href="https://good-kit.com/sell">good-kit.com/sell</a>.`);
+    res.status(500).send(`Something went wrong (${err.message}). Please visit <a href="https://heirloomtrades.com/sell">heirloomtrades.com/sell</a>.`);
   }
 });
 
@@ -1557,7 +1604,14 @@ app.patch('/seller/donation', (req, res) => {
 app.post('/listings', upload.array('photos', 8), async (req, res) => {
   try {
     const { seller_name, seller_email, stripe_account_id: client_stripe_id, title, category, size, description, condition, price, shipping_estimate, weight_oz, keywords, ccx_code, allows_pickup } = req.body;
+    const { maker_name, tribe_affiliation, year_made, provenance, materials, dimensions, iaca_attested } = req.body;
     if (!seller_name || !seller_email || !title || !price) return res.status(400).json({ error: 'Missing required fields' });
+    // Trust layer: attestation, provenance, and prohibited-item screen
+    const attested = iaca_attested === '1' || iaca_attested === 'true' || iaca_attested === true || iaca_attested === 'on';
+    if (!attested) return res.status(400).json({ error: 'You must confirm the Indian Arts and Crafts Act attestation before listing.' });
+    if (!provenance || provenance.trim().length < 10) return res.status(400).json({ error: 'Please describe where this piece came from (provenance). If the maker is unknown, say so and explain how you acquired it.' });
+    const blocked = screenProhibited(title, description, provenance, materials, keywords);
+    if (blocked) return res.status(400).json({ error: blocked });
     // Fall back to session-stored stripe_account_id if client didn't send one
     const sellerSession = db.prepare("SELECT * FROM seller_sessions WHERE email=? AND used=1 AND stripe_account_id IS NOT NULL AND stripe_account_id != '' ORDER BY created_at DESC LIMIT 1").get(seller_email);
     const stripe_account_id = client_stripe_id || sellerSession?.stripe_account_id || null;
@@ -1573,7 +1627,7 @@ app.post('/listings', upload.array('photos', 8), async (req, res) => {
     if (!photos.length) return res.status(400).json({ error: 'At least one photo is required' });
     // Validate CCX code if provided
     let validCcxCode = null;
-    if (ccx_code && ccx_code.trim()) {
+    if (false && ccx_code && ccx_code.trim()) { // CCX retired
       const ccxTeam = db.prepare("SELECT code FROM ccx_teams WHERE code=? AND status='active'").get(ccx_code.trim().toUpperCase());
       validCcxCode = ccxTeam ? ccxTeam.code : null;
     }
@@ -1583,7 +1637,7 @@ app.post('/listings', upload.array('photos', 8), async (req, res) => {
     const allowsPickup = allows_pickup === '1' || allows_pickup === 'true' || allows_pickup === true ? 1 : 0;
     // Validate community_id if provided — must exist and be active
     let validCommunityId = null;
-    if (req.body.community_id) {
+    if (false && req.body.community_id) { // communities retired
       const comm = db.prepare("SELECT id FROM communities WHERE id=? AND status='active'").get(req.body.community_id);
       validCommunityId = comm ? comm.id : null;
     }
@@ -1617,14 +1671,17 @@ Write the description as if you are describing the item to a buyer. Include: wha
     }
 
     const detectedBrand = detectBrand(title, keywords);
-    db.prepare(`INSERT INTO listings (id,seller_name,seller_email,stripe_account_id,title,category,size,description,condition,price,shipping_estimate,weight_oz,photos,status,keywords,ccx_code,delivery_type,allows_pickup,community_id,brand) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'approved',?,?,?,?,?,?)`)
+    db.prepare(`INSERT INTO listings (id,seller_name,seller_email,stripe_account_id,title,category,size,description,condition,price,shipping_estimate,weight_oz,photos,status,keywords,ccx_code,delivery_type,allows_pickup,community_id,brand) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_review',?,?,?,?,?,?)`)
       .run(id, seller_name.trim(), seller_email.trim(), stripeId, title.trim(), category || 'Other', size || '', finalDescription, condition || 'Good', priceInCents, shippingCents, weightOz, JSON.stringify(photos), keywords || '', validCcxCode, validDeliveryType, allowsPickup, validCommunityId, detectedBrand);
-    const newListing = db.prepare("SELECT * FROM listings WHERE id = ?").get(id);
-    await fireListingAlerts(newListing);
-    await sendEmail(NOTIFY_EMAIL, `[GoodKit] New listing: ${title}`, `Seller: ${seller_name} · ${seller_email}\nItem: ${title}\nPrice: $${priceInCents/100}\nWeight: ${weightOz}oz${validCcxCode ? `\nCCX: ${validCcxCode}` : ''}`);
+    db.prepare(`UPDATE listings SET maker_name=?, tribe_affiliation=?, maker_status='unverified', year_made=?, provenance=?, materials=?, dimensions=?, iaca_attested=1, iaca_attested_at=datetime('now') WHERE id=?`)
+      .run((maker_name || '').trim() || null, (tribe_affiliation || '').trim() || null, (year_made || '').trim() || null, provenance.trim(), (materials || '').trim() || null, (dimensions || '').trim() || null, id);
+    const claimFlags = flagClaims(title, finalDescription, provenance);
+    if (claimFlags.length) db.prepare("UPDATE listings SET review_notes=? WHERE id=?").run(`Auto-flag: seller used unverifiable claim words: ${claimFlags.join(', ')}`, id);
+    // Goes live only after a person approves it (see /admin/review-queue). No buyer alerts until then.
+    await sendEmail(NOTIFY_EMAIL, `[Heirloom] Review needed: ${title}`, `Seller: ${seller_name} · ${seller_email}\nItem: ${title}\nPrice: $${priceInCents/100}\nMaker (seller-stated): ${maker_name || 'unknown'}\nProvenance: ${provenance.trim()}${claimFlags.length ? `\nFLAGGED WORDS: ${claimFlags.join(', ')}` : ''}\nReview: ${BASE_URL}/admin/review-queue?key=ADMIN_KEY`);
     const split = calculateSplit(priceInCents, shippingCents, validCcxCode);
     const label = getLabelTier(weightOz);
-    res.json({ success: true, listingId: id, split, label, ccx_code: validCcxCode });
+    res.json({ success: true, listingId: id, status: 'pending_review', message: 'Submitted for review. We check every listing before it goes live, usually within one business day.', split, label, ccx_code: validCcxCode });
   } catch(err) { console.error('Listing error:', err); res.status(500).json({ error: err.message }); }
 });
 
@@ -1634,7 +1691,7 @@ app.get('/stats', (req, res) => {
     const salesCount    = db.prepare("SELECT COUNT(*) as n FROM sales WHERE status NOT IN ('pending','cancelled')").get().n;
     const sellerCount   = db.prepare("SELECT COUNT(DISTINCT email) as n FROM seller_sessions WHERE used=1").get().n;
     const trailTotal    = db.prepare("SELECT SUM(trail_donation) as n FROM sales WHERE status NOT IN ('pending','cancelled')").get().n || 0;
-    res.json({ listings: listingCount, sales: salesCount, sellers: sellerCount, trail_donated: trailTotal });
+    res.json({ listings: listingCount, sales: salesCount, sellers: sellerCount, trail_donated: trailTotal, donated: trailTotal });
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -1703,14 +1760,14 @@ app.post('/alerts/subscribe', async (req, res) => {
     if (existing) return res.json({ success: true, message: 'Alert already set up.' });
     const id = uuidv4(), unsubscribeToken = uuidv4();
     db.prepare("INSERT INTO listing_alerts (id,email,category,max_price,condition,unsubscribe_token) VALUES (?,?,?,?,?,?)").run(id, emailClean, category || null, maxPrice ? Math.round(parseFloat(maxPrice) * 100) : null, condition || null, unsubscribeToken);
-    await sendEmail(email, 'GoodKit Alert Set Up', emailTemplate('Alert Confirmed ✓',
+    await sendEmail(email, 'Heirloom Alert Set Up', emailTemplate('Alert Confirmed ✓',
       `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 16px;">You're all set! We'll notify you when matching gear drops.</p>
        <div style="background:#E8E0D0;padding:14px 18px;margin-bottom:20px;">
          <p style="font-size:14px;color:#1A1A14;margin:0 0 4px;"><strong>Category:</strong> ${category || 'All'}</p>
          ${maxPrice ? `<p style="font-size:14px;color:#1A1A14;margin:0 0 4px;"><strong>Max price:</strong> $${maxPrice}</p>` : ''}
          ${condition ? `<p style="font-size:14px;color:#1A1A14;margin:0;"><strong>Condition:</strong> ${condition}</p>` : ''}
        </div>
-       <a href="${BASE_URL}/shop" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Browse GoodKit →</a>
+       <a href="${BASE_URL}/shop" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Browse Heirloom →</a>
        <p style="font-size:11px;color:#aaa;margin:20px 0 0;"><a href="${BASE_URL}/shop?unsubscribe=${unsubscribeToken}" style="color:#aaa;">Unsubscribe</a></p>`
     ));
     res.json({ success: true, message: "Alert set! We'll email you when matching gear is listed." });
@@ -1744,7 +1801,7 @@ app.post('/checkout', async (req, res) => {
     const totalCharge   = listing.price + shippingCents;
     const labelInfo     = getLabelTier(listing.weight_oz);
 
-    // Wallet credits: buyer can apply their GoodKit wallet with 1.10x buying power
+    // Wallet credits: buyer can apply their Heirloom wallet with 1.10x buying power
     let walletCreditApplied = 0;
     let buyerWalletEmail = null;
     if (useWalletCredits && buyerSessionToken) {
@@ -1781,7 +1838,7 @@ app.post('/checkout', async (req, res) => {
       listing.stripe_account_id.startsWith('acct_');
 
     if (hasStripeAccount) {
-      // platform keeps 15% of item price (13% GoodKit + 2% CCX fund if applicable)
+      // platform keeps 15% of item price (13% Heirloom + 2% CCX fund if applicable)
       const appFee = Math.round(split.platformFee * 100);
       piParams.application_fee_amount = Math.max(appFee, 0);
       piParams.transfer_data = { destination: listing.stripe_account_id };
@@ -1791,7 +1848,7 @@ app.post('/checkout', async (req, res) => {
 
     const saleId = uuidv4();
     const payoutAfter = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(); // 7 days from purchase; updated to delivery+48h when carrier confirms
-    const trailDonation = Math.round(split.platformFee * 100 * 0.10); // 10% of GoodKit's fee → IMBA
+    const trailDonation = Math.round(split.platformFee * 100 * 0.10); // 10% of Heirloom's fee → NACF
     // Seller voluntary donation: extra_donation_pct% of their gross payout, capped 0–30%
     const extraDonationPct  = Math.min(30, Math.max(0, sellerSession?.extra_donation_pct || 0));
     const sellerDonation    = extraDonationPct > 0 ? Math.round(listing.price * (extraDonationPct / 100)) : 0;
@@ -1861,12 +1918,12 @@ app.post('/offers', async (req, res) => {
          <p style="font-size:13px;color:#888;margin:0 0 4px;">Listed price</p>
          <p style="font-size:24px;font-weight:700;color:#1A1A14;margin:0 0 12px;">$${(listing.price/100).toFixed(0)}</p>
          <p style="font-size:13px;color:#888;margin:0 0 4px;">Offer</p>
-         <p style="font-size:24px;font-weight:700;color:#FF5C1A;margin:0;">$${parseFloat(amount).toFixed(2)}</p>
+         <p style="font-size:24px;font-weight:700;color:#C8613F;margin:0;">$${parseFloat(amount).toFixed(2)}</p>
          ${message ? `<p style="font-size:13px;color:#555;margin:12px 0 0;font-style:italic;">"${message}"</p>` : ''}
        </div>
-       <a href="${BASE_URL}/seller-portal" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Respond in Portal →</a>`
+       <a href="${BASE_URL}/seller-portal" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Respond in Portal →</a>`
     ));
-    await sendEmail(NOTIFY_EMAIL, `[GoodKit] New offer on ${listing.title}`, `Offer: $${amount} from ${buyerEmail}`);
+    await sendEmail(NOTIFY_EMAIL, `[Heirloom] New offer on ${listing.title}`, `Offer: $${amount} from ${buyerEmail}`);
     res.json({ success: true, offerId: id });
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
@@ -1883,7 +1940,7 @@ app.post('/offers/:id/respond', async (req, res) => {
       db.prepare("UPDATE offers SET status='accepted', updated_at=datetime('now') WHERE id=?").run(offer.id);
       await sendEmail(offer.buyer_email, `Your offer on ${offer.title} was accepted!`, emailTemplate('Offer Accepted 🎉',
         `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;">Your offer of <strong>$${(offer.amount/100).toFixed(2)}</strong> on <strong>${offer.title}</strong> was accepted.</p>
-         <a href="${BASE_URL}/shop" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Complete Purchase →</a>`
+         <a href="${BASE_URL}/shop" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Complete Purchase →</a>`
       ));
     } else if (action === 'counter') {
       if (!counterAmount) return res.status(400).json({ error: 'Counter amount required' });
@@ -1894,16 +1951,16 @@ app.post('/offers/:id/respond', async (req, res) => {
            <p style="font-size:13px;color:#888;margin:0 0 4px;">Your offer</p>
            <p style="font-size:20px;font-weight:700;color:#555;margin:0 0 12px;">$${(offer.amount/100).toFixed(2)}</p>
            <p style="font-size:13px;color:#888;margin:0 0 4px;">Counter offer</p>
-           <p style="font-size:24px;font-weight:700;color:#FF5C1A;margin:0;">$${parseFloat(counterAmount).toFixed(2)}</p>
+           <p style="font-size:24px;font-weight:700;color:#C8613F;margin:0;">$${parseFloat(counterAmount).toFixed(2)}</p>
            ${counterMessage ? `<p style="font-size:13px;color:#555;margin:12px 0 0;font-style:italic;">"${counterMessage}"</p>` : ''}
          </div>
-         <a href="${BASE_URL}/shop" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">View Listing →</a>`
+         <a href="${BASE_URL}/shop" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">View Listing →</a>`
       ));
     } else if (action === 'decline') {
       db.prepare("UPDATE offers SET status='declined', updated_at=datetime('now') WHERE id=?").run(offer.id);
       await sendEmail(offer.buyer_email, `Update on your offer for ${offer.title}`, emailTemplate('Offer Update',
         `<p style="font-size:15px;color:#1A1A14;margin:0 0 20px;">The seller declined your offer on <strong>${offer.title}</strong>.</p>
-         <a href="${BASE_URL}/shop" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Browse GoodKit →</a>`
+         <a href="${BASE_URL}/shop" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Browse Heirloom →</a>`
       ));
     }
     res.json({ success: true });
@@ -1923,12 +1980,12 @@ app.post('/messages', async (req, res) => {
     if (fromRole === 'buyer') {
       await sendEmail(listing.seller_email, `New message about ${listing.title}`, emailTemplate('New Message',
         `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;"><strong>${fromName || fromEmail}</strong> asked about <strong>${listing.title}</strong>:</p>
-         <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;border-left:3px solid #FF5C1A;">
+         <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;border-left:3px solid #C8613F;">
            <p style="font-size:15px;color:#1A1A14;margin:0;">"${body}"</p>
          </div>
-         <a href="${BASE_URL}/seller-portal" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Reply in Portal →</a>`
+         <a href="${BASE_URL}/seller-portal" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Reply in Portal →</a>`
       ));
-      await sendEmail(NOTIFY_EMAIL, `[GoodKit] Message on ${listing.title}`, `From: ${fromEmail}\n${body}`);
+      await sendEmail(NOTIFY_EMAIL, `[Heirloom] Message on ${listing.title}`, `From: ${fromEmail}\n${body}`);
     } else {
       const buyerMsg = db.prepare("SELECT from_email FROM messages WHERE listing_id=? AND from_role='buyer' ORDER BY created_at ASC LIMIT 1").get(listingId);
       if (buyerMsg) await sendEmail(buyerMsg.from_email, `Reply about ${listing.title}`, emailTemplate('Message from Seller',
@@ -1936,7 +1993,7 @@ app.post('/messages', async (req, res) => {
          <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;border-left:3px solid #1A1A14;">
            <p style="font-size:15px;color:#1A1A14;margin:0;">"${body}"</p>
          </div>
-         <a href="${BASE_URL}/shop" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">View Listing →</a>`
+         <a href="${BASE_URL}/shop" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">View Listing →</a>`
       ));
     }
     res.json({ success: true, messageId: id });
@@ -1967,7 +2024,7 @@ app.post('/messages/:id/reply', async (req, res) => {
        <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;border-left:3px solid #1A1A14;">
          <p style="font-size:15px;color:#1A1A14;margin:0;">"${body}"</p>
        </div>
-       <a href="${BASE_URL}/shop" style="display:inline-block;background:#FF5C1A;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">View Listing →</a>`
+       <a href="${BASE_URL}/shop" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">View Listing →</a>`
     ));
     res.json({ success: true, messageId: id });
   } catch(err) { res.status(500).json({ error: err.message }); }
@@ -2022,7 +2079,7 @@ app.patch('/listings/:id', (req, res) => {
 
 // ── SHIPPO TRACKING WEBHOOK ───────────────────────────────────────────────────
 // Shippo fires track_updated when carrier status changes.
-// Register this URL in Shippo dashboard: https://good-kit.com/webhooks/shippo
+// Register this URL in Shippo dashboard: https://heirloomtrades.com/webhooks/shippo
 // Event type: track_updated
 // No signature secret needed — Shippo uses HMAC only on newer webhook versions;
 // we validate by looking up the tracker_id in our own DB.
@@ -2059,12 +2116,12 @@ app.post('/webhooks/shippo', express.json(), async (req, res) => {
     console.log(`[Shippo] Delivery confirmed for sale ${sale.id} (${sale.title}). Payout releases at ${payoutAfter}`);
 
     // Notify buyer — let them know it arrived and they have 48h to flag issues
-    const flagUrl = `${process.env.SITE_URL || 'https://good-kit.com'}/flag-purchase?sale=${sale.id}&email=${encodeURIComponent(sale.buyer_email)}`;
+    const flagUrl = `${process.env.SITE_URL || 'https://heirloomtrades.com'}/flag-purchase?sale=${sale.id}&email=${encodeURIComponent(sale.buyer_email)}`;
     const deadline = new Date(payoutAfter).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
     await sendEmail(sale.buyer_email, `Your order has been delivered: ${sale.title}`, emailTemplate('Your Item Arrived 📦',
       `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;">Your <strong>${sale.title}</strong> has been marked as delivered.</p>
        <div style="background:#EBF4EF;border:1px solid #1D5C3A;padding:16px 20px;margin-bottom:20px;">
-         <p style="font-size:14px;font-weight:700;color:#1D5C3A;margin:0 0 8px;">🛡️ You have 48 hours to flag any issues</p>
+         <p style="font-size:14px;font-weight:700;color:#1D5C3A;margin:0 0 8px;">🛡️ You have 72 hours to flag any issues</p>
          <p style="font-size:13px;color:#333;margin:0 0 8px;">Item not as described? Damaged? Flag it before <strong>${deadline}</strong> and we'll step in before any money moves.</p>
          <a href="${flagUrl}" style="display:inline-block;background:#1D5C3A;color:white;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Report a Problem →</a>
        </div>
@@ -2155,12 +2212,12 @@ app.post('/webhook', async (req, res) => {
         ? `<p style="font-size:13px;color:#555;margin:8px 0 0;">Delivery: <strong>Local pickup</strong> — the seller will reach out to arrange.</p>`
         : `<p style="font-size:13px;color:#555;margin:8px 0 0;">A prepaid shipping label has been sent to the seller. You'll get a tracking number by email once it ships.</p>`;
       await sendEmail(sale.buyer_email, `Order confirmed: ${listing.title}`, emailTemplate('Order Confirmed ✓',
-        `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;">Thanks for your purchase on GoodKit! Here's your order summary.</p>
+        `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;">Thanks for your purchase on Heirloom! Here's your order summary.</p>
          <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;">
            <p style="font-size:13px;color:#888;margin:0 0 4px;">Item</p>
            <p style="font-size:18px;font-weight:700;color:#1A1A14;margin:0 0 12px;">${listing.title}</p>
            <p style="font-size:13px;color:#888;margin:0 0 4px;">Total paid</p>
-           <p style="font-size:24px;font-weight:700;color:#FF5C1A;margin:0;">${priceFmt}</p>
+           <p style="font-size:24px;font-weight:700;color:#C8613F;margin:0;">${priceFmt}</p>
            ${shippingLine}
          </div>
          <p style="font-size:13px;color:#555;margin:0 0 16px;">Ship to: ${sale.buyer_name ? sale.buyer_name + ' · ' : ''}${sale.buyer_street1}, ${sale.buyer_city}, ${sale.buyer_state} ${sale.buyer_zip}</p>
@@ -2180,8 +2237,8 @@ app.post('/webhook', async (req, res) => {
           const itemSize = WEIGHT_SIZE_MAP[getLabelTier(listing.weight_oz).tier] || 'medium';
           const detourPayload = {
             job_type:        'standard',
-            title:           `GoodKit: ${listing.title}`,
-            description:     `GoodKit marketplace sale. Item: ${listing.title}. Condition: ${listing.condition}.`,
+            title:           `Heirloom: ${listing.title}`,
+            description:     `Heirloom marketplace sale. Item: ${listing.title}. Condition: ${listing.condition}.`,
             item_size:       itemSize,
             item_weight:     listing.weight_oz ? Math.ceil(listing.weight_oz / 16) + ' lb' : null,
             pickup_address:  sellerAddr?.ship_street1 || '',
@@ -2196,7 +2253,7 @@ app.post('/webhook', async (req, res) => {
             seller_name:     listing.seller_name,
             seller_phone:    sellerAddr?.ship_phone || '',
             buyer_name:      sale.buyer_name || sale.buyer_email,
-            notes:           `GoodKit order. Seller payout handled by GoodKit. Sale ID: ${sale.id}`
+            notes:           `Heirloom order. Seller payout handled by Heirloom. Sale ID: ${sale.id}`
           };
           const detourBase = process.env.DETOUR_API_URL.startsWith('http') ? process.env.DETOUR_API_URL : `https://${process.env.DETOUR_API_URL}`;
           const dtRes = await fetch(`${detourBase}/api/jobs`, {
@@ -2252,8 +2309,8 @@ app.post('/webhook', async (req, res) => {
           } else {
             console.warn('Shippo label skipped — missing seller address or buyer address');
             // Alert admin so we can follow up manually
-            await sendEmail(NOTIFY_EMAIL, `[GoodKit] Label NOT generated — sale ${sale.id}`,
-              `Sale ID: ${sale.id}\nListing: ${listing.title}\nSeller: ${listing.seller_email}\nBuyer: ${sale.buyer_email}\n\nReason: ${!sellerAddr ? 'Seller has no shipping address saved' : 'Buyer address missing'}\n\nFix: have seller add address at good-kit.com/sell, then use admin retry endpoint:\nPOST /admin/retry-label?adminKey=KEY&saleId=${sale.id}`
+            await sendEmail(NOTIFY_EMAIL, `[Heirloom] Label NOT generated — sale ${sale.id}`,
+              `Sale ID: ${sale.id}\nListing: ${listing.title}\nSeller: ${listing.seller_email}\nBuyer: ${sale.buyer_email}\n\nReason: ${!sellerAddr ? 'Seller has no shipping address saved' : 'Buyer address missing'}\n\nFix: have seller add address at heirloomtrades.com/sell, then use admin retry endpoint:\nPOST /admin/retry-label?adminKey=KEY&saleId=${sale.id}`
             ).catch(()=>{});
           }
         } catch(shipErr) {
@@ -2268,7 +2325,7 @@ app.post('/webhook', async (req, res) => {
         ? `<p style="font-size:13px;color:#555;margin:8px 0 0;">🚗 <strong>Detour regional delivery</strong> — a courier will contact you to arrange pickup.${detourJobId ? ` Job ID: ${detourJobId}` : ''}</p>`
         : labelUrl
           ? `<p style="font-size:13px;color:#555;margin:8px 0 0;">📦 Your prepaid shipping label is ready:</p>
-             <a href="${labelUrl}" style="display:inline-block;margin-top:8px;background:#1A1A14;color:#FF5C1A;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Download Label →</a>
+             <a href="${labelUrl}" style="display:inline-block;margin-top:8px;background:#1A1A14;color:#C8613F;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Download Label →</a>
              <p style="font-size:12px;color:#888;margin:8px 0 0;">Tracking: ${trackingNumber}<br>Drop off at any USPS location.</p>`
           : `<p style="font-size:13px;color:#555;margin:8px 0 0;">📦 A shipping label will be sent separately. Check back in a moment.</p>`;
 
@@ -2278,14 +2335,14 @@ app.post('/webhook', async (req, res) => {
            <p style="font-size:13px;color:#888;margin:0 0 4px;">Your payout</p>
            <p style="font-size:28px;font-weight:700;color:#1A1A14;margin:0;">$${(sale.seller_payout/100).toFixed(2)}</p>
            ${sellerLabelSection}
-           <p style="font-size:12px;color:#888;margin:8px 0 0;">Payout released 48 hours after delivery confirmation (or 7 days from purchase if tracking isn't updated).</p>
+           <p style="font-size:12px;color:#888;margin:8px 0 0;">Payout released 72 hours after delivery confirmation (or 7 days from purchase if tracking isn't updated).</p>
          </div>`
       ));
 
       // Email buyer — purchase confirmation with buyer protection notice
       const payoutAfterDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
       const protectionDeadline = payoutAfterDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-      const flagUrl = `${process.env.SITE_URL || 'https://good-kit.com'}/flag-purchase?sale=${sale.id}&email=${encodeURIComponent(sale.buyer_email)}`;
+      const flagUrl = `${process.env.SITE_URL || 'https://heirloomtrades.com'}/flag-purchase?sale=${sale.id}&email=${encodeURIComponent(sale.buyer_email)}`;
       const buyerPickupNote = isPickup
         ? `<p style="font-size:13px;color:#555;margin:8px 0 0;">📍 This is a local pickup — coordinate with the seller to arrange a meetup.</p>`
         : isDetour
@@ -2293,7 +2350,7 @@ app.post('/webhook', async (req, res) => {
         : trackingNumber
           ? `<p style="font-size:13px;color:#555;margin:0 0 10px;">📦 Your item has been shipped.</p>
              <p style="font-size:13px;color:#555;margin:0 0 4px;"><strong>Tracking:</strong> ${trackingNumber}</p>
-             ${trackingUrl ? `<a href="${trackingUrl}" style="display:inline-block;background:#FF5C1A;color:white;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;margin-top:8px;">Track Package →</a>` : ''}`
+             ${trackingUrl ? `<a href="${trackingUrl}" style="display:inline-block;background:#C8613F;color:white;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;margin-top:8px;">Track Package →</a>` : ''}`
           : `<p style="font-size:13px;color:#555;margin:8px 0 0;">📦 Your item will ship soon — you'll receive a tracking number once it's on its way.</p>`;
 
       await sendEmail(sale.buyer_email, `Order confirmed: ${listing.title}`, emailTemplate('Order Confirmed ✓',
@@ -2304,8 +2361,8 @@ app.post('/webhook', async (req, res) => {
            ${buyerPickupNote}
          </div>
          <div style="background:#EBF4EF;border:1px solid #1D5C3A;padding:16px 20px;margin-bottom:20px;">
-           <p style="font-size:14px;font-weight:700;color:#1D5C3A;margin:0 0 8px;">🛡️ GoodKit Buyer Protection</p>
-           <p style="font-size:13px;color:#333;margin:0 0 8px;">The seller's payout is held until <strong>48 hours after delivery</strong>. If the item doesn't arrive, isn't as described, or something is wrong — flag it before <strong>${protectionDeadline}</strong> and we'll step in.</p>
+           <p style="font-size:14px;font-weight:700;color:#1D5C3A;margin:0 0 8px;">🛡️ Heirloom Buyer Protection</p>
+           <p style="font-size:13px;color:#333;margin:0 0 8px;">The seller's payout is held until <strong>72 hours after delivery</strong>. If the item doesn't arrive, isn't as described, or something is wrong — flag it before <strong>${protectionDeadline}</strong> and we'll step in.</p>
            <a href="${flagUrl}" style="display:inline-block;background:#1D5C3A;color:white;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Report a Problem →</a>
          </div>
          <p style="font-size:12px;color:#888;margin:0;">Questions? Reply to this email and we'll help.</p>`
@@ -2318,13 +2375,13 @@ app.post('/webhook', async (req, res) => {
            <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;">
              <p style="font-size:13px;color:#888;margin:0 0 4px;">Tracking number</p>
              <p style="font-size:18px;font-weight:700;color:#1A1A14;margin:0 0 10px;">${trackingNumber}</p>
-             ${trackingUrl ? `<a href="${trackingUrl}" style="display:inline-block;background:#FF5C1A;color:white;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Track Package →</a>` : ''}
+             ${trackingUrl ? `<a href="${trackingUrl}" style="display:inline-block;background:#C8613F;color:white;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Track Package →</a>` : ''}
            </div>
            <p style="font-size:12px;color:#888;margin:0;">Questions? Reply to this email.</p>`
         ));
       }
 
-      await sendEmail(NOTIFY_EMAIL, `[GoodKit] SOLD: ${listing.title}`, `Seller: ${listing.seller_email}\nPayout: $${(sale.seller_payout/100).toFixed(2)}\nLabel: ${labelUrl || 'not generated'}\nTracking: ${trackingNumber || 'n/a'}`);
+      await sendEmail(NOTIFY_EMAIL, `[Heirloom] SOLD: ${listing.title}`, `Seller: ${listing.seller_email}\nPayout: $${(sale.seller_payout/100).toFixed(2)}\nLabel: ${labelUrl || 'not generated'}\nTracking: ${trackingNumber || 'n/a'}`);
     }
     console.log('Sold:', listingId);
   }
@@ -2383,16 +2440,16 @@ app.post('/ccx/register', async (req, res) => {
     // Send partner welcome + team code block
     await sendPartnerWelcome({ to: captain_email, recipientName: captain_name, entityName: `${school} ${team_name}`, entityType: 'ccx_team', loginLink: `${BASE_URL}/ccx/dashboard?team=${id}` });
     // Also send a plain code email so they always have the code handy
-    await sendEmail(captain_email, `Your GoodKit CCX team code: ${code}`, emailTemplate('Your Team Code 🚴',
+    await sendEmail(captain_email, `Your Heirloom CCX team code: ${code}`, emailTemplate('Your Team Code ◉',
       `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;">Hi ${captain_name}, here's your team code to share with teammates:</p>
        <div style="background:#E8E0D0;padding:20px 24px;margin-bottom:20px;">
          <p style="font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin:0 0 4px;">${school} · ${team_name}</p>
-         <p style="font-size:40px;font-weight:900;color:#FF5C1A;letter-spacing:0.1em;margin:0;">${code}</p>
+         <p style="font-size:40px;font-weight:900;color:#C8613F;letter-spacing:0.1em;margin:0;">${code}</p>
        </div>
-       <p style="font-size:13px;color:#555;line-height:1.7;margin:0;">When teammates list gear and enter <strong>${code}</strong>, 2% of every sale flows into your team fund automatically — out of GoodKit's cut, not theirs.</p>`
+       <p style="font-size:13px;color:#555;line-height:1.7;margin:0;">When teammates list gear and enter <strong>${code}</strong>, 2% of every sale flows into your team fund automatically — out of Heirloom's cut, not theirs.</p>`
     ));
 
-    await sendEmail(NOTIFY_EMAIL, `[GoodKit CCX] New team: ${school} ${team_name}`, `Code: ${code}\nCaptain: ${captain_name} <${captain_email}>`);
+    await sendEmail(NOTIFY_EMAIL, `[Heirloom CCX] New team: ${school} ${team_name}`, `Code: ${code}\nCaptain: ${captain_name} <${captain_email}>`);
 
     res.json({ success: true, code, team_id: id, message: `Team registered! Code: ${code}` });
   } catch(err) { res.status(500).json({ error: err.message }); }
@@ -2655,7 +2712,7 @@ app.post('/sales/:id/flag', async (req, res) => {
     // Notify admin
     const listing = db.prepare("SELECT title FROM listings WHERE id=?").get(sale.listing_id);
     await sendEmail(process.env.NOTIFY_EMAIL || 'ccroberts10@gmail.com',
-      `[GoodKit] DISPUTE: ${listing?.title || sale.listing_id}`,
+      `[Heirloom] DISPUTE: ${listing?.title || sale.listing_id}`,
       `Sale ID: ${sale.id}\nBuyer: ${sale.buyer_email}\nReason: ${reason}\nAmount: $${(sale.amount/100).toFixed(2)}\nSeller payout HELD.`
     );
 
@@ -2892,14 +2949,14 @@ async function runBackup() {
       const sc = db.prepare("SELECT COUNT(*) as c FROM sales").get().c;
       const po = db.prepare("SELECT SUM(seller_payout) as t FROM sales WHERE status='paid_out'").get().t || 0;
       const pr = db.prepare("SELECT SUM(platform_payout) as t FROM sales WHERE status IN ('delivered','paid_out')").get().t || 0;
-      await sendEmail(NOTIFY_EMAIL, 'GoodKit — Weekly Backup', emailTemplate('Weekly Backup ✓',
+      await sendEmail(NOTIFY_EMAIL, 'Heirloom — Weekly Backup', emailTemplate('Weekly Backup ✓',
         `<div style="background:#E8E0D0;padding:16px 20px;">
            <p style="font-size:14px;color:#1A1A14;margin:0 0 6px;"><strong>File:</strong> ${key}</p>
            <p style="font-size:14px;color:#1A1A14;margin:0 0 6px;"><strong>Size:</strong> ${(dbBuffer.length/1024).toFixed(1)} KB</p>
            <p style="font-size:14px;color:#1A1A14;margin:0 0 6px;"><strong>Listings:</strong> ${lc}</p>
            <p style="font-size:14px;color:#1A1A14;margin:0 0 6px;"><strong>Sales:</strong> ${sc}</p>
            <p style="font-size:14px;color:#1A1A14;margin:0 0 6px;"><strong>Total paid out to sellers:</strong> $${(po/100).toFixed(2)}</p>
-           <p style="font-size:14px;color:#FF5C1A;margin:0;"><strong>Platform revenue (15% fees):</strong> $${(pr/100).toFixed(2)}</p>
+           <p style="font-size:14px;color:#C8613F;margin:0;"><strong>Platform revenue (15% fees):</strong> $${(pr/100).toFixed(2)}</p>
          </div>`
       ));
     }
@@ -2926,7 +2983,7 @@ app.get('/admin/backups', async (req, res) => {
 
 // ── SEO ROUTES ────────────────────────────────────────────────────────────────
 
-const SITE_URL = 'https://good-kit.com';
+const SITE_URL = 'https://heirloomtrades.com';
 
 // robots.txt — serve different rules for api subdomain vs main site
 app.get('/robots.txt', (req, res) => {
@@ -2957,20 +3014,13 @@ function slugify(str) {
 
 // Category groups for landing pages
 const CATEGORY_GROUPS = [
-  { slug: 'drivetrains',    label: 'Drivetrains',       desc: 'Used chains, cassettes, derailleurs, shifters, cranks, and bottom brackets for road and mountain bikes.',   cats: ['Chains','Cassettes','Chainrings','Derailleurs','Shifters','Cranks','Bottom Brackets','Cables & Housing'] },
-  { slug: 'brakes',         label: 'Brakes',            desc: 'Used brake levers, calipers, rotors, pads, and hydraulic hoses for road, gravel, and mountain bikes.',    cats: ['Brake Levers','Brake Calipers','Rotors','Brake Pads','Brake Hoses'] },
-  { slug: 'cockpit',        label: 'Cockpit & Steering', desc: 'Used handlebars, stems, grips, bar tape, and headsets to dial in your ride position.',                    cats: ['Handlebars','Stems','Grips','Bar Tape','Headsets'] },
-  { slug: 'saddles',        label: 'Saddles & Seatposts', desc: 'Used saddles, seatposts, and dropper posts for road, gravel, and mountain bikes.',                       cats: ['Saddles','Seatposts','Dropper Posts'] },
-  { slug: 'pedals',         label: 'Pedals',            desc: 'Used flat pedals and clipless pedals for mountain biking, road riding, and commuting.',                    cats: ['Flat Pedals','Clipless Pedals'] },
-  { slug: 'suspension',     label: 'Suspension',        desc: 'Used forks, rear shocks, and suspension components for mountain bikes.',                                   cats: ['Forks','Rear Shocks','Suspension Parts'] },
-  { slug: 'wheels',         label: 'Wheels & Tires',    desc: 'Used wheels, tires, tubes, hubs, and rims for road, gravel, and mountain biking.',                        cats: ['Wheels','Tires','Tubes','Hubs','Rims'] },
-  { slug: 'apparel',        label: 'Apparel',           desc: 'Used cycling jerseys, bibs, shorts, jackets, base layers, socks, and gloves.',                            cats: ['Jerseys','Bibs & Shorts','Jackets','Base Layers','Socks','Gloves'] },
-  { slug: 'helmets-protection', label: 'Helmets & Protection', desc: 'Used cycling helmets, pads, and body armor for road, gravel, and mountain biking.',               cats: ['Helmets','Pads & Protection'] },
-  { slug: 'shoes',          label: 'Cycling Shoes',     desc: 'Used road cycling shoes, MTB shoes, and casual cycling shoes.',                                           cats: ['MTB Shoes','Road Shoes','Casual Cycling Shoes'] },
-  { slug: 'bags-packs',     label: 'Bags & Packs',      desc: 'Used hydration packs, frame bags, saddle bags, handlebar bags, backpacks, and hip packs for cycling.',    cats: ['Hydration Packs','Frame Bags','Saddle Bags','Handlebar Bags','Backpacks','Hip Packs'] },
-  { slug: 'electronics',    label: 'Electronics & GPS', desc: 'Used bike computers, GPS units, power meters, heart rate monitors, lights, and smart trainers.',           cats: ['Electronics','Lights','Bike Computers','GPS Units','Heart Rate Monitors','Power Meters','Sensors & Accessories','Smart Trainers'] },
-  { slug: 'tools',          label: 'Tools & Maintenance', desc: 'Used bike tools, work stands, pumps, lube, and cleaning supplies.',                                     cats: ['Tools','Stands & Workstands','Pumps','Lube & Cleaners'] },
-  { slug: 'frames-bikes',   label: 'Frames & Complete Bikes', desc: 'Used bike frames and complete bikes — road, gravel, mountain, and more.',                           cats: ['Frames','Complete Bikes'] },
+  { slug: 'pottery',        label: 'Pueblo Pottery',    desc: 'Pueblo pottery from Acoma, Hopi, Santa Clara, San Ildefonso, Zuni, and micaceous traditions — vintage and contemporary, with maker and provenance details.', cats: ['Acoma Pottery','Hopi Pottery','Santa Clara Pottery','San Ildefonso Pottery','Zuni Pottery','Micaceous Pottery','Other Pueblo Pottery'] },
+  { slug: 'jewelry',        label: 'Silver & Turquoise Jewelry', desc: 'Handmade Native American silver and turquoise jewelry: cuffs, rings, necklaces, earrings, concho belts, and inlay work.', cats: ['Bracelets & Cuffs','Rings','Necklaces','Earrings','Zuni Inlay & Needlepoint','Heishi & Beadwork Jewelry','Concho Belts & Buckles'] },
+  { slug: 'weavings',       label: 'Weavings & Textiles', desc: 'Navajo (Diné) rugs, weavings, and Native textiles from known weavers and regions.',                                                                      cats: ['Navajo Rugs','Navajo Weavings','Blankets & Textiles'] },
+  { slug: 'baskets',        label: 'Baskets',           desc: 'Hand-woven Native American baskets from Southwest, California, Great Basin, and Plateau traditions.',                                                     cats: ['Baskets'] },
+  { slug: 'carvings',       label: 'Carvings & Fetishes', desc: 'Hopi katsina carvings, Zuni fetishes, and other Native stone and wood carvings.',                                                                       cats: ['Katsina Carvings','Fetishes & Carvings'] },
+  { slug: 'paintings',      label: 'Paintings & Prints', desc: 'Paintings, drawings, and prints by Native American artists.',                                                                                              cats: ['Paintings','Prints & Drawings'] },
+  { slug: 'beadwork',       label: 'Beadwork',          desc: 'Beadwork and quillwork by Native American artists.',                                                                                                        cats: ['Beadwork'] },
 ];
 
 // Individual listing page — crawlable, OG-tagged, links to marketplace
@@ -2992,10 +3042,10 @@ app.get('/listing/:idslug', (req, res) => {
     const photos = JSON.parse(listing.photos || '[]');
     const price  = (listing.price / 100).toFixed(2);
     const photo  = photos[0] ? `${SITE_URL}${photos[0]}` : `${SITE_URL}/icon-512.png`;
-    const title  = `${listing.title} — GoodKit`;
+    const title  = `${listing.title} — Heirloom`;
     const desc   = listing.description
       ? listing.description.slice(0, 160)
-      : `Used ${listing.category} for $${price}. ${listing.condition} condition. Buy on GoodKit, the cycling gear marketplace.`;
+      : `Used ${listing.category} for $${price}. ${listing.condition} condition. Buy on Heirloom, the cycling gear marketplace.`;
     const keywords = [listing.title, listing.category, listing.condition, ...(listing.keywords || '').split(',').map(k => k.trim()).filter(Boolean)].join(', ');
     const canonicalUrl = `${SITE_URL}/listing/${listing.id}-${slugify(listing.title)}`;
 
@@ -3016,7 +3066,7 @@ app.get('/listing/:idslug', (req, res) => {
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:url" content="${canonicalUrl}">
-  <meta property="og:site_name" content="GoodKit">
+  <meta property="og:site_name" content="Heirloom">
   <meta property="product:price:amount" content="${price}">
   <meta property="product:price:currency" content="USD">
   <meta name="twitter:card" content="summary_large_image">
@@ -3027,7 +3077,7 @@ app.get('/listing/:idslug', (req, res) => {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
-      { "@type": "ListItem", "position": 1, "name": "GoodKit", "item": SITE_URL },
+      { "@type": "ListItem", "position": 1, "name": "Heirloom", "item": SITE_URL },
       { "@type": "ListItem", "position": 2, "name": listing.category || "Gear", "item": (() => { const g = CATEGORY_GROUPS.find(g => g.cats.includes(listing.category)); return g ? `${SITE_URL}/gear/${g.slug}` : `${SITE_URL}/marketplace`; })() },
       { "@type": "ListItem", "position": 3, "name": listing.title, "item": canonicalUrl }
     ]
@@ -3038,14 +3088,14 @@ app.get('/listing/:idslug', (req, res) => {
     "name": listing.title,
     "description": listing.description || desc,
     "image": photos.map(p => `${SITE_URL}${p}`),
-    "brand": { "@type": "Brand", "name": "GoodKit" },
+    "brand": { "@type": "Brand", "name": "Heirloom" },
     "offers": {
       "@type": "Offer",
       "priceCurrency": "USD",
       "price": price,
       "availability": "https://schema.org/InStock",
       "url": canonicalUrl,
-      "seller": { "@type": "Organization", "name": "GoodKit" },
+      "seller": { "@type": "Organization", "name": "Heirloom" },
       "itemCondition": listing.condition === 'New' ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition"
     },
     "keywords": keywords
@@ -3053,12 +3103,12 @@ app.get('/listing/:idslug', (req, res) => {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{background:#0a0a0a;color:#f0f0f0;font-family:'Space Mono',monospace;min-height:100vh}
+    body{background:#1B1613;color:#f0f0f0;font-family:'Space Mono',monospace;min-height:100vh}
     /* Nav */
-    .nav{background:#0a0a0a;border-bottom:2px solid #222;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+    .nav{background:#1B1613;border-bottom:2px solid #222;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
     .nav-logo{font-size:20px;font-weight:700;text-decoration:none;color:#fff;letter-spacing:-0.5px}
-    .nav-logo span{color:#FF5C1A}
-    .nav-cta{background:#FF5C1A;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none}
+    .nav-logo span{color:#C8613F}
+    .nav-cta{background:#C8613F;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none}
     /* Content */
     .container{max-width:800px;margin:0 auto;padding:32px 20px 80px}
     /* Photo gallery */
@@ -3066,10 +3116,10 @@ app.get('/listing/:idslug', (req, res) => {
     .gallery-main{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#111;display:block}
     .gallery-thumbs{display:flex;gap:8px;margin-top:8px;overflow-x:auto}
     .gallery-thumbs img{width:72px;height:72px;object-fit:cover;border-radius:6px;cursor:pointer;border:2px solid transparent;flex-shrink:0;transition:border-color .15s}
-    .gallery-thumbs img.active{border-color:#FF5C1A}
+    .gallery-thumbs img.active{border-color:#C8613F}
     /* Info */
     .listing-title{font-size:22px;font-weight:700;line-height:1.3;margin-bottom:10px}
-    .listing-price{font-size:36px;font-weight:700;color:#FF5C1A;margin-bottom:14px}
+    .listing-price{font-size:36px;font-weight:700;color:#C8613F;margin-bottom:14px}
     .listing-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
     .badge{background:#1a1a1a;border:1px solid #333;border-radius:20px;padding:5px 12px;font-size:12px;color:#aaa}
     .section-label{font-size:11px;font-weight:700;letter-spacing:1px;color:#666;text-transform:uppercase;margin-bottom:8px;margin-top:24px}
@@ -3077,7 +3127,7 @@ app.get('/listing/:idslug', (req, res) => {
     .keywords-list{font-size:12px;color:#555;line-height:1.8;font-family:system-ui,sans-serif}
     /* CTA */
     .cta-bar{margin-top:32px;border-top:1px solid #222;padding-top:24px}
-    .cta-btn{display:block;width:100%;background:#FF5C1A;color:#fff;text-align:center;padding:16px;border-radius:8px;font-family:inherit;font-size:16px;font-weight:700;text-decoration:none;letter-spacing:0.3px}
+    .cta-btn{display:block;width:100%;background:#C8613F;color:#fff;text-align:center;padding:16px;border-radius:8px;font-family:inherit;font-size:16px;font-weight:700;text-decoration:none;letter-spacing:0.3px}
     .cta-sub{text-align:center;font-size:12px;color:#555;margin-top:10px}
     /* Seller */
     .seller-row{display:flex;align-items:center;gap:10px;padding:14px 0;border-top:1px solid #1a1a1a;margin-top:16px}
@@ -3091,7 +3141,7 @@ app.get('/listing/:idslug', (req, res) => {
 </head>
 <body>
 <nav class="nav">
-  <a class="nav-logo" href="${SITE_URL}">goodkit<span>.</span></a>
+  <a class="nav-logo" href="${SITE_URL}">heirloom<span>.</span></a>
   <div style="display:flex;gap:8px;align-items:center;">
     <a href="${SITE_URL}/about" style="color:#aaa;text-decoration:none;font-size:13px;">About</a>
     <a class="nav-cta" href="${SITE_URL}/marketplace">Shop All Gear</a>
@@ -3100,7 +3150,7 @@ app.get('/listing/:idslug', (req, res) => {
 <div class="container">
   <div class="layout">
     <div class="gallery">
-      ${photos[0] ? `<img class="gallery-main" id="mainPhoto" src="${SITE_URL}${photos[0]}" alt="${listing.title} - ${listing.condition} condition - $${price}">` : `<div class="gallery-main" style="display:flex;align-items:center;justify-content:center;font-size:48px;">🚴</div>`}
+      ${photos[0] ? `<img class="gallery-main" id="mainPhoto" src="${SITE_URL}${photos[0]}" alt="${listing.title} - ${listing.condition} condition - $${price}">` : `<div class="gallery-main" style="display:flex;align-items:center;justify-content:center;font-size:48px;">◉</div>`}
       ${photos.length > 1 ? `<div class="gallery-thumbs">${photos.map((p, i) => `<img src="${SITE_URL}${p}" class="${i===0?'active':''}" onclick="setPhoto('${SITE_URL}${p}',this)" alt="${listing.title} photo ${i+1}">`).join('')}</div>` : ''}
     </div>
     <div class="info">
@@ -3117,10 +3167,10 @@ app.get('/listing/:idslug', (req, res) => {
         <div class="seller-name">Sold by <strong>${listing.seller_name}</strong></div>
       </div>
       <div class="cta-bar">
-        <a class="cta-btn" href="${SITE_URL}/marketplace#${listing.id}">Buy on GoodKit →</a>
+        <a class="cta-btn" href="${SITE_URL}/marketplace#${listing.id}">Buy on Heirloom →</a>
         <div class="cta-sub">Secure checkout · Shippo-powered shipping · Seller keeps 85%</div>
       </div>
-      ${(() => { const g = CATEGORY_GROUPS.find(g => g.cats.includes(listing.category)); return g ? `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #1a1a1a;font-size:12px;color:#555;">Browse more <a href="${SITE_URL}/gear/${g.slug}" style="color:#FF5C1A;text-decoration:none;">${g.label}</a> for sale on GoodKit</div>` : ''; })()}
+      ${(() => { const g = CATEGORY_GROUPS.find(g => g.cats.includes(listing.category)); return g ? `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #1a1a1a;font-size:12px;color:#555;">Browse more <a href="${SITE_URL}/gear/${g.slug}" style="color:#C8613F;text-decoration:none;">${g.label}</a> for sale on Heirloom</div>` : ''; })()}
       ${keywords ? `<div class="section-label" style="margin-top:28px">Tags</div><div class="keywords-list">${keywords}</div>` : ''}
     </div>
   </div>
@@ -3154,7 +3204,7 @@ app.get('/gear/:categorySlug', (req, res) => {
     const price = (l.price / 100).toFixed(2);
     const slug = `${l.id}-${slugify(l.title)}`;
     return `<a href="${SITE_URL}/listing/${slug}" class="card">
-      <div class="card-img">${photo ? `<img src="${photo}" alt="${l.title}" loading="lazy">` : '<div class="no-img">🚴</div>'}</div>
+      <div class="card-img">${photo ? `<img src="${photo}" alt="${l.title}" loading="lazy">` : '<div class="no-img">◉</div>'}</div>
       <div class="card-body">
         <div class="card-title">${l.title}</div>
         <div class="card-meta">${l.condition} · ${l.category}</div>
@@ -3176,14 +3226,14 @@ app.get('/gear/:categorySlug', (req, res) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Used ${group.label} for Sale — GoodKit Cycling Marketplace</title>
-  <meta name="description" content="${group.desc} Shop peer-to-peer on GoodKit — free shipping, easy returns.">
+  <title>Used ${group.label} for Sale — Heirloom Cycling Marketplace</title>
+  <meta name="description" content="${group.desc} Shop peer-to-peer on Heirloom — free shipping, easy returns.">
   <link rel="canonical" href="${canonicalUrl}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Used ${group.label} for Sale — GoodKit">
+  <meta property="og:title" content="Used ${group.label} for Sale — Heirloom">
   <meta property="og:description" content="${group.desc}">
   <meta property="og:url" content="${canonicalUrl}">
-  <meta property="og:site_name" content="GoodKit">
+  <meta property="og:site_name" content="Heirloom">
   <script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -3193,7 +3243,7 @@ app.get('/gear/:categorySlug', (req, res) => {
     breadcrumb: {
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'GoodKit', item: SITE_URL },
+        { '@type': 'ListItem', position: 1, name: 'Heirloom', item: SITE_URL },
         { '@type': 'ListItem', position: 2, name: 'Marketplace', item: `${SITE_URL}/marketplace` },
         { '@type': 'ListItem', position: 3, name: group.label, item: canonicalUrl }
       ]
@@ -3203,11 +3253,11 @@ app.get('/gear/:categorySlug', (req, res) => {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{background:#0a0a0a;color:#f0f0f0;font-family:'Space Mono',monospace;min-height:100vh}
-    .nav{background:#0a0a0a;border-bottom:2px solid #222;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+    body{background:#1B1613;color:#f0f0f0;font-family:'Space Mono',monospace;min-height:100vh}
+    .nav{background:#1B1613;border-bottom:2px solid #222;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
     .nav-logo{font-size:20px;font-weight:700;text-decoration:none;color:#fff}
-    .nav-logo span{color:#FF5C1A}
-    .nav-cta{background:#FF5C1A;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none}
+    .nav-logo span{color:#C8613F}
+    .nav-cta{background:#C8613F;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none}
     .hero{padding:40px 24px 32px;max-width:1100px;margin:0 auto}
     .hero h1{font-size:28px;font-weight:700;margin-bottom:10px}
     .hero p{color:#999;font-size:14px;line-height:1.7;font-family:system-ui,sans-serif;max-width:600px}
@@ -3217,26 +3267,26 @@ app.get('/gear/:categorySlug', (req, res) => {
     .count{font-size:13px;color:#666;margin-bottom:20px}
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
     .card{background:#111;border:1px solid #222;border-radius:10px;overflow:hidden;text-decoration:none;color:inherit;display:block;transition:border-color .15s}
-    .card:hover{border-color:#FF5C1A}
+    .card:hover{border-color:#C8613F}
     .card-img{aspect-ratio:4/3;background:#1a1a1a;overflow:hidden}
     .card-img img{width:100%;height:100%;object-fit:cover}
     .no-img{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2.5rem}
     .card-body{padding:12px 14px 16px}
     .card-title{font-size:13px;font-weight:700;margin-bottom:4px;line-height:1.4}
     .card-meta{font-size:11px;color:#666;margin-bottom:6px}
-    .card-price{font-size:18px;font-weight:700;color:#FF5C1A}
+    .card-price{font-size:18px;font-weight:700;color:#C8613F}
     .empty{text-align:center;padding:80px 24px;color:#555}
     .other-cats{max-width:1100px;margin:0 auto;padding:0 24px 60px}
     .other-cats h2{font-size:16px;font-weight:700;margin-bottom:16px;color:#888}
     .cat-links{display:flex;flex-wrap:wrap;gap:8px}
     .cat-link{background:#111;border:1px solid #222;border-radius:8px;padding:8px 16px;font-size:13px;text-decoration:none;color:#ccc;transition:border-color .15s}
-    .cat-link:hover{border-color:#FF5C1A;color:#fff}
+    .cat-link:hover{border-color:#C8613F;color:#fff}
     footer{border-top:1px solid #1a1a1a;padding:24px;text-align:center;color:#555;font-size:12px}
   </style>
 </head>
 <body>
 <nav class="nav">
-  <a class="nav-logo" href="${SITE_URL}">goodkit<span>.</span></a>
+  <a class="nav-logo" href="${SITE_URL}">heirloom<span>.</span></a>
   <a class="nav-cta" href="${SITE_URL}/marketplace">Shop All Gear</a>
 </nav>
 <div class="hero">
@@ -3246,13 +3296,13 @@ app.get('/gear/:categorySlug', (req, res) => {
 </div>
 <div class="container">
   <div class="count">${listings.length} listing${listings.length !== 1 ? 's' : ''} available</div>
-  ${listings.length ? `<div class="grid">${listingCards}</div>` : '<div class="empty"><h2>No listings yet in this category</h2><p>Check back soon or <a href="/sell" style="color:#FF5C1A">list your gear</a>.</p></div>'}
+  ${listings.length ? `<div class="grid">${listingCards}</div>` : '<div class="empty"><h2>No listings yet in this category</h2><p>Check back soon or <a href="/sell" style="color:#C8613F">list your gear</a>.</p></div>'}
 </div>
 <div class="other-cats">
   <h2>Browse Other Categories</h2>
   <div class="cat-links">${CATEGORY_GROUPS.filter(g => g.slug !== group.slug).map(g => `<a class="cat-link" href="${SITE_URL}/gear/${g.slug}">${g.label}</a>`).join('')}</div>
 </div>
-<footer>© GoodKit · <a href="${SITE_URL}/marketplace" style="color:#FF5C1A">Marketplace</a> · <a href="${SITE_URL}/sell" style="color:#FF5C1A">Sell Your Gear</a></footer>
+<footer>© Heirloom · <a href="${SITE_URL}/marketplace" style="color:#C8613F">Marketplace</a> · <a href="${SITE_URL}/sell" style="color:#C8613F">Sell Your Gear</a></footer>
 </body>
 </html>`);
 });
@@ -3266,7 +3316,6 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: `${SITE_URL}/marketplace`, priority: '0.9', changefreq: 'hourly' },
       { loc: `${SITE_URL}/sell-your-gear`, priority: '0.8', changefreq: 'monthly' },
       { loc: `${SITE_URL}/about`, priority: '0.5', changefreq: 'monthly' },
-      { loc: `${SITE_URL}/rez-grvl`, priority: '0.6', changefreq: 'weekly' },
       ...CATEGORY_GROUPS.map(g => ({
         loc: `${SITE_URL}/gear/${g.slug}`,
         priority: '0.8',
@@ -3425,20 +3474,20 @@ app.get('/shop/:slug', (req, res) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Used Cycling Gear from ${shop.shop_name} | GoodKit</title>
-  <meta name="description" content="Buy used cycling gear from ${shop.shop_name} on GoodKit — quality consignment bikes and components, verified condition, fast shipping.">
+  <title>Used Cycling Gear from ${shop.shop_name} | Heirloom</title>
+  <meta name="description" content="Buy used cycling gear from ${shop.shop_name} on Heirloom — quality consignment bikes and components, verified condition, fast shipping.">
   <link rel="canonical" href="${SITE_URL}/shop/${shop.slug}">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Used Cycling Gear from ${shop.shop_name}">
-  <meta property="og:description" content="Buy used cycling gear from ${shop.shop_name} on GoodKit — quality consignment bikes and components, verified condition, fast shipping.">
+  <meta property="og:description" content="Buy used cycling gear from ${shop.shop_name} on Heirloom — quality consignment bikes and components, verified condition, fast shipping.">
   <meta property="og:url" content="${SITE_URL}/shop/${shop.slug}">
-  <meta property="og:site_name" content="GoodKit">
+  <meta property="og:site_name" content="Heirloom">
   <script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
     name: shop.shop_name,
     url: `${SITE_URL}/shop/${shop.slug}`,
-    description: `Used cycling gear from ${shop.shop_name}, sold on GoodKit marketplace.`,
+    description: `Used cycling gear from ${shop.shop_name}, sold on Heirloom marketplace.`,
     ...(shop.ship_city && shop.ship_state ? { address: { '@type': 'PostalAddress', addressLocality: shop.ship_city, addressRegion: shop.ship_state, addressCountry: 'US' } } : {}),
     sameAs: [`${SITE_URL}/shop/${shop.slug}`]
   })}</script>
@@ -3446,7 +3495,7 @@ app.get('/shop/:slug', (req, res) => {
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
       --bg: #f9f7f4; --surface: #ffffff; --fg: #1a1a18; --muted: #6b6b68;
-      --accent: #FF5C1A; --border: #e8e5e0; --radius: 10px;
+      --accent: #C8613F; --border: #e8e5e0; --radius: 10px;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     }
     body { background: var(--bg); color: var(--fg); min-height: 100vh; }
@@ -3477,13 +3526,13 @@ app.get('/shop/:slug', (req, res) => {
 </head>
 <body>
   <header>
-    <a href="${SITE_URL}">GoodKit</a>
+    <a href="${SITE_URL}">Heirloom</a>
     <span style="color:var(--muted);font-size:0.85rem">/ ${shop.shop_name}</span>
   </header>
   <div class="shop-hero">
     <div style="max-width:1100px;margin:0 auto">
       <h1>${shop.shop_name}</h1>
-      <p>Quality used outdoor gear · Verified GoodKit seller</p>
+      <p>Quality used outdoor gear · Verified Heirloom seller</p>
     </div>
   </div>
   <div class="container">
@@ -3492,7 +3541,7 @@ app.get('/shop/:slug', (req, res) => {
     </div>
   </div>
   <footer>
-    Powered by <a href="${SITE_URL}">GoodKit</a> · Consignment gear from ${shop.shop_name}
+    Powered by <a href="${SITE_URL}">Heirloom</a> · Consignment gear from ${shop.shop_name}
   </footer>
   <script>
     fetch('/shop/${slug}/data')
@@ -3680,8 +3729,8 @@ async function sendStripeInvite({ entityType, entityId, email, name }) {
   // Generate onboarding link
   const accountLink = await stripe.accountLinks.create({
     account: account.id,
-    refresh_url: `${process.env.FRONTEND_URL || 'https://good-kit.com'}/stripe-refresh`,
-    return_url:  `${process.env.FRONTEND_URL || 'https://good-kit.com'}/stripe-complete`,
+    refresh_url: `${process.env.FRONTEND_URL || 'https://heirloomtrades.com'}/stripe-refresh`,
+    return_url:  `${process.env.FRONTEND_URL || 'https://heirloomtrades.com'}/stripe-complete`,
     type: 'account_onboarding',
   });
 
@@ -3696,17 +3745,17 @@ async function sendStripeInvite({ entityType, entityId, email, name }) {
 
   // Send onboarding email
   await resend.emails.send({
-    from: 'GoodKit <noreply@good-kit.com>',
+    from: 'Heirloom <noreply@heirloomtrades.com>',
     to: email,
-    subject: 'Set up your GoodKit payouts',
+    subject: 'Set up your Heirloom payouts',
     html: `
       <div style="font-family:sans-serif;max-width:520px;margin:0 auto;">
-        <img src="https://good-kit.com/logo.png" alt="GoodKit" style="height:36px;margin-bottom:24px;">
+        <img src="https://heirloomtrades.com/logo.png" alt="Heirloom" style="height:36px;margin-bottom:24px;">
         <h2 style="margin:0 0 12px;">Hi ${name},</h2>
-        <p style="color:#444;line-height:1.6;">You've been set up as a seller on <strong>GoodKit</strong> — the marketplace for cycling gear. To receive direct deposits from your sales, complete your Stripe payout profile:</p>
+        <p style="color:#444;line-height:1.6;">You've been set up as a seller on <strong>Heirloom</strong> — the marketplace for cycling gear. To receive direct deposits from your sales, complete your Stripe payout profile:</p>
         <a href="${accountLink.url}" style="display:inline-block;margin:20px 0;padding:14px 28px;background:#E85D26;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;">Complete Payout Setup →</a>
         <p style="color:#888;font-size:13px;">This link expires in 24 hours. Once complete, your sales proceeds will deposit directly to your bank account automatically.</p>
-        <p style="color:#888;font-size:13px;">Questions? Reply to this email or reach us at <a href="mailto:hello@good-kit.com">hello@good-kit.com</a></p>
+        <p style="color:#888;font-size:13px;">Questions? Reply to this email or reach us at <a href="mailto:hello@heirloomtrades.com">hello@heirloomtrades.com</a></p>
       </div>`
   });
 
@@ -3762,6 +3811,64 @@ function adminAuth(req, res, next) {
   next();
 }
 
+// ── REVIEW QUEUE (trust layer) ───────────────────────────────────────────────
+app.get('/admin/review-queue', adminAuth, (req, res) => {
+  const rows = db.prepare("SELECT * FROM listings WHERE status='pending_review' ORDER BY created_at ASC").all();
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const key = esc(req.query.key || req.headers['x-admin-key'] || '');
+  const cards = rows.map(l => {
+    const photos = JSON.parse(l.photos || '[]').map(p => `<img src="${esc(p)}" style="height:140px;border-radius:6px;margin-right:6px">`).join('');
+    return `<section style="border:1px solid #ccb;border-radius:10px;padding:16px;margin:16px 0;background:#fffbf2">
+      <div>${photos}</div>
+      <h3 style="margin:10px 0 4px">${esc(l.title)} <small>$${(l.price/100).toFixed(2)}</small></h3>
+      <p><b>Category:</b> ${esc(l.category)} · <b>Condition:</b> ${esc(l.condition)}</p>
+      <p><b>Maker (seller-stated):</b> ${esc(l.maker_name || 'unknown')} · <b>Tribe/Pueblo:</b> ${esc(l.tribe_affiliation || '-')} · <b>Year:</b> ${esc(l.year_made || '-')}</p>
+      <p><b>Materials:</b> ${esc(l.materials || '-')} · <b>Size:</b> ${esc(l.dimensions || '-')}</p>
+      <p><b>Provenance:</b> ${esc(l.provenance)}</p>
+      <p><b>Description:</b> ${esc(l.description)}</p>
+      ${l.review_notes ? `<p style="color:#a9472b"><b>${esc(l.review_notes)}</b></p>` : ''}
+      <p><b>Seller:</b> ${esc(l.seller_name)} &lt;${esc(l.seller_email)}&gt;</p>
+      <textarea id="n-${l.id}" placeholder="Notes to seller (required for reject)" style="width:100%;height:60px"></textarea>
+      <label><input type="checkbox" id="v-${l.id}"> Maker verified (I have documentation)</label><br><br>
+      <button onclick="act('${l.id}','approve')">Approve</button>
+      <button onclick="act('${l.id}','reject')">Reject</button>
+    </section>`;
+  }).join('') || '<p>Queue is empty.</p>';
+  res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Review queue</title>
+    <body style="font-family:Georgia,serif;max-width:860px;margin:24px auto;padding:0 16px;background:#F4ECDD;color:#1B1613">
+    <h2>Review queue (${rows.length})</h2>${cards}
+    <script>
+    async function act(id, action){
+      const notes=document.getElementById('n-'+id).value, verified=document.getElementById('v-'+id).checked;
+      const r=await fetch('/admin/listings/'+id+'/review',{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':'${key}'},body:JSON.stringify({action,notes,maker_verified:verified})});
+      const j=await r.json(); if(!r.ok){alert(j.error||'Failed');return;} location.reload();
+    }
+    </script></body>`);
+});
+
+app.post('/admin/listings/:id/review', adminAuth, async (req, res) => {
+  try {
+    const { action, notes, maker_verified } = req.body || {};
+    const l = db.prepare("SELECT * FROM listings WHERE id=? AND status='pending_review'").get(req.params.id);
+    if (!l) return res.status(404).json({ error: 'Listing not found or not pending review' });
+    if (action === 'approve') {
+      db.prepare("UPDATE listings SET status='approved', maker_status=?, review_notes=?, reviewed_at=datetime('now') WHERE id=?")
+        .run(maker_verified ? 'verified' : 'unverified', notes || null, l.id);
+      const live = db.prepare("SELECT * FROM listings WHERE id=?").get(l.id);
+      try { await fireListingAlerts(live); } catch (e) { console.warn('alerts failed', e.message); }
+      try { await sendEmail(l.seller_email, `[Heirloom] Your listing is live: ${l.title}`, `Your listing "${l.title}" passed review and is now live.`); } catch (e) {}
+      return res.json({ ok: true, status: 'approved' });
+    }
+    if (action === 'reject') {
+      if (!notes || !notes.trim()) return res.status(400).json({ error: 'Notes are required when rejecting so the seller knows why.' });
+      db.prepare("UPDATE listings SET status='rejected', review_notes=?, reviewed_at=datetime('now') WHERE id=?").run(notes.trim(), l.id);
+      try { await sendEmail(l.seller_email, `[Heirloom] Listing not approved: ${l.title}`, `We could not approve "${l.title}".\n\nReason: ${notes.trim()}\n\nYou are welcome to fix this and resubmit.`); } catch (e) {}
+      return res.json({ ok: true, status: 'rejected' });
+    }
+    res.status(400).json({ error: 'action must be approve or reject' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // POST /admin/shops/:id/stripe-invite
 app.post('/admin/shops/:id/stripe-invite', async (req, res) => {
   const key = req.headers['x-admin-key'] || req.query.key;
@@ -3803,7 +3910,7 @@ app.post('/admin/ccx/:teamId/stripe-invite', async (req, res) => {
 
 // ── PRO ATHLETE SHOPS ────────────────────────────────────────────────────────
 // Same mechanics as team stores (shop_accounts + seller_sessions with account_type='shop')
-// but shop_type='pro_athlete'. Fee: 65% athlete / 35% GoodKit (same as shops).
+// but shop_type='pro_athlete'. Fee: 65% athlete / 35% Heirloom (same as shops).
 // Public storefront lives at /shop/:slug (reuses same route).
 
 // POST /admin/pro-athletes/create — create a verified pro athlete shop
@@ -3870,9 +3977,9 @@ app.get('/admin/pro-athletes', (req, res) => {
 });
 
 // ── PRO CONSIGNMENT (DROP-OFF) ───────────────────────────────────────────────
-// Local pro athletes drop off gear; GoodKit photographs, lists, ships.
-// Fee: 75% athlete / 25% GoodKit. No Stripe account needed for athlete.
-// Admin creates the listing under GoodKit's own seller account.
+// Local pro athletes drop off gear; Heirloom photographs, lists, ships.
+// Fee: 75% athlete / 25% Heirloom. No Stripe account needed for athlete.
+// Admin creates the listing under Heirloom's own seller account.
 
 // POST /admin/pro-consign/items — log a new drop-off item
 app.post('/admin/pro-consign/items', (req, res) => {
@@ -4223,7 +4330,7 @@ app.post('/admin/retry-label', async (req, res) => {
     const listing = db.prepare("SELECT * FROM listings WHERE id=?").get(sale.listing_id);
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
     const sellerAddr = db.prepare("SELECT ship_name, ship_street1, ship_city, ship_state, ship_zip, ship_phone FROM seller_sessions WHERE email=? AND used=1 AND ship_street1 IS NOT NULL ORDER BY created_at DESC LIMIT 1").get(listing.seller_email);
-    if (!sellerAddr) return res.status(400).json({ error: 'Seller has no shipping address saved — have them add it at good-kit.com/sell first' });
+    if (!sellerAddr) return res.status(400).json({ error: 'Seller has no shipping address saved — have them add it at heirloomtrades.com/sell first' });
     if (!sale.buyer_street1) return res.status(400).json({ error: 'Sale has no buyer address' });
     const label = await createShippingLabel({
       fromAddress: { name: sellerAddr.ship_name, street1: sellerAddr.ship_street1, city: sellerAddr.ship_city, state: sellerAddr.ship_state, zip: sellerAddr.ship_zip, phone: sellerAddr.ship_phone || '', email: listing.seller_email, country: 'US' },
@@ -4240,7 +4347,7 @@ app.post('/admin/retry-label', async (req, res) => {
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
-app.listen(PORT, () => console.log(`GoodKit Marketplace running on port ${PORT}`));
+app.listen(PORT, () => console.log(`Heirloom Marketplace running on port ${PORT}`));
 
 // Auto-release payouts 72h after delivery (runs hourly)
 async function releasePayouts() {
@@ -4296,7 +4403,7 @@ async function runListingLifecycle() {
       db.prepare("INSERT INTO listing_action_tokens (id, listing_id, seller_email, action, token, expires_at) VALUES (?, ?, ?, ?, ?, ?)")
         .run(uuidv4(), l.id, l.seller_email, 'reactivate', reactivateToken, reactivateTokenExpiry);
       const reactivateUrl = `${BASE_URL}/listing/action?token=${reactivateToken}`;
-      await sendEmail(l.seller_email, `Your GoodKit listing expired: ${l.title}`, emailTemplate('Listing Expired', `
+      await sendEmail(l.seller_email, `Your Heirloom listing expired: ${l.title}`, emailTemplate('Listing Expired', `
         <p style="font-size:15px;color:#444;margin:0 0 16px;">Your listing for <strong>${l.title}</strong> ($${price}) was automatically deactivated after 30 days.</p>
         <p style="font-size:15px;color:#444;margin:0 0 20px;">If it's still available, you can reactivate it anytime from your seller dashboard — it takes one click.</p>
         <a href="${reactivateUrl}" style="display:inline-block;background:#1a7a3a;color:#fff;font-weight:700;padding:12px 28px;border-radius:8px;text-decoration:none;font-size:15px;">Reactivate Listing</a>
@@ -4360,7 +4467,7 @@ async function runListingLifecycle() {
       const urlAvail = mkActionUrl('still_available');
       const urlLower = mkActionUrl('lower_price');
       const urlSold  = mkActionUrl('mark_sold');
-      await sendEmail(l.seller_email, `Still available? Your GoodKit listing: ${l.title}`, emailTemplate('Still Available?', `
+      await sendEmail(l.seller_email, `Still available? Your Heirloom listing: ${l.title}`, emailTemplate('Still Available?', `
         <p style="font-size:15px;color:#444;margin:0 0 6px;">Your <strong>${l.title}</strong> has been listed for 3 weeks at <strong>$${price}</strong>.</p>
         <p style="font-size:15px;color:#444;margin:0 0 20px;">Is it still available? A quick update keeps your listing active and helps buyers know what's current.</p>
         <div style="display:flex;flex-direction:column;gap:10px;max-width:300px;">

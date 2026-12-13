@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
 
   // Always network-first for API calls
-  if (url.hostname === 'api.good-kit.com' || url.pathname.startsWith('/api/')) {
+  if (url.hostname === 'api.heirloomtrades.com' || url.pathname.startsWith('/api/')) {
     e.respondWith(fetch(e.request).catch(() => new Response('{"error":"offline"}', { headers: { 'Content-Type': 'application/json' } })));
     return;
   }

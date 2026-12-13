@@ -1,7 +1,7 @@
 {
-  "name": "goodkit-marketplace",
+  "name": "heirloom-trades",
   "version": "1.0.0",
-  "description": "GoodKit — peer-to-peer cycling gear marketplace",
+  "description": "Heirloom — peer-to-peer cycling gear marketplace",
   "main": "goodkit-server.js",
   "scripts": {
     "start": "node goodkit-server.js"

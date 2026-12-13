@@ -1,37 +1,32 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="UTF-8"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Space+Mono:wght@400;700&display=swap">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>GoodKit — Report a Problem</title>
+<title>Heirloom — Report a Problem</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="GoodKit">
-<meta name="theme-color" content="#FF5C1A">
+<meta name="apple-mobile-web-app-title" content="Heirloom">
+<meta name="theme-color" content="#C8613F">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Mono:wght@400;500&display=swap">
 <style>
-@font-face {
-  font-family: 'ABC Maxi Round';
-  src: url('/fonts/ABCMaxiRound-Bold.woff2') format('woff2');
-  font-weight: 700;
-  font-display: swap;
-}
+
 :root {
-  --brand: 'ABC Maxi Round', system-ui, sans-serif;
+  --brand: 'Fraunces',Georgia,'Times New Roman',serif;
   --body: 'Space Mono', monospace;
   --mono: 'DM Mono', monospace;
-  --orange: #F2C12E;
-  --orange-dark: #D9A820;
-  --ink: #0a0a0a;
+  --orange: #D9B98A;
+  --orange-dark: #C5A06F;
+  --ink: #1B1613;
   --ink-soft: #444444;
   --muted: #6B6B6B;
   --border: #E5E5E5;
-  --bg: #f5f5f0;
+  --bg: #F4ECDD;
   --bg-subtle: #eeebe3;
-  --bg-warm: #f5f5f0;
+  --bg-warm: #F4ECDD;
   --red: #D93025;
   --red-lt: #FFF0EF;
   --green: #1A6B3C;
@@ -292,12 +287,12 @@ nav {
 }
 .no-params p { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
 .no-params a { color: var(--orange); }
-</style>
+.dot{display:inline-block;width:.2em;height:.15em;margin-left:.06em;border-radius:50%;background:#2AA6A1;font-size:0;vertical-align:baseline}</style>
 </head>
 <body>
 
 <nav>
-  <a class="nav-logo" href="/">Good<span class="dot">.</span>Kit</a>
+  <a class="nav-logo" href="/">Good<span class="dot"></span>Kit</a>
   <a class="nav-back" href="/goodkit-marketplace.html">
     ← Back to marketplace
   </a>
@@ -318,7 +313,7 @@ nav {
   <div id="stateForm" class="state">
     <div class="page-eyebrow">Buyer Protection</div>
     <h1 class="page-title">Report a Problem</h1>
-    <p class="page-sub">Your payout to the seller is on hold while we review your dispute. Submit your concern below and GoodKit will follow up within 24 hours.</p>
+    <p class="page-sub">Your payout to the seller is on hold while we review your dispute. Submit your concern below and Heirloom will follow up within 24 hours.</p>
 
     <div class="protection-box">
       <div class="protection-icon">🛡️</div>
@@ -368,7 +363,7 @@ nav {
     <div class="success-box">
       <div class="success-icon">✅</div>
       <div class="success-title">Dispute Filed</div>
-      <p class="success-msg">Your dispute has been submitted. The seller's payout is frozen and GoodKit will review your claim within 24 hours. Check your email for confirmation.</p>
+      <p class="success-msg">Your dispute has been submitted. The seller's payout is frozen and Heirloom will review your claim within 24 hours. Check your email for confirmation.</p>
     </div>
     <div style="text-align:center;margin-top:24px;">
       <a href="/goodkit-marketplace.html" style="font-size:13px;color:var(--muted);text-decoration:none;">← Back to marketplace</a>
@@ -380,7 +375,7 @@ nav {
     <div class="already-box">
       <div style="font-size:32px">⏱️</div>
       <div style="font-family:var(--brand);font-size:18px;font-weight:700;margin-top:10px;">Protection window closed</div>
-      <p>The seller has already been paid out for this order. If you believe you were defrauded, contact us directly at <strong>hello@good-kit.com</strong> and we'll do our best to help.</p>
+      <p>The seller has already been paid out for this order. If you believe you were defrauded, contact us directly at <strong>hello@heirloomtrades.com</strong> and we'll do our best to help.</p>
     </div>
   </div>
 
@@ -396,7 +391,7 @@ nav {
 </div>
 
 <script>
-  const API = 'https://api.good-kit.com';
+  const API = 'https://api.heirloomtrades.com';
   const params = new URLSearchParams(location.search);
   const saleId = params.get('sale');
   const email = params.get('email');
