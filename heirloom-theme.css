@@ -23,3 +23,5 @@ html.hl-light .btn-primary:hover,html.hl-light .btn-orange:hover{background:#4a4
 html.hl-light .btn-outline{border-color:#2A2724!important;color:#2A2724!important}
 html.hl-light nav .btn-primary,html.hl-light .nav .btn-primary{background:#CDB68B!important;color:#1d1a17!important}
 html.hl-light nav .btn-ghost,html.hl-light .nav .btn-ghost{color:#EDE6D8!important}
+
+@media(max-width:480px){.nav-logo,.logo{font-size:17px!important;letter-spacing:.18em!important}nav .btn,.nav .btn{padding:8px 12px!important;font-size:10.5px!important}}
