@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heirloom">
-<meta name="theme-color" content="#C8613F">
+<meta name="theme-color" content="#14A5A0">
 <meta name="description" content="Resale marketplace for Native American pottery, jewelry, weavings and more. Every listing documented and reviewed by hand.">
 <meta name="keywords" content="native american art marketplace, pueblo pottery resale, navajo jewelry, vintage native weavings, documented provenance">
 <link rel="canonical" href="https://heirloomtrades.com/">
@@ -50,457 +50,305 @@
 }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
 <style>
-
-:root {
-  --yellow: #D9B98A;
-  --yellow-dark: #C5A06F;
-  --ink: #1B1613;
-  --ink-soft: #333;
-  --muted: #666;
-  --border: #e0ddd6;
-  --bg: #F4ECDD;
-  --bg-card: #ffffff;
-  --bg-subtle: #eeebe3;
-  --green: #3A7D44;
-  --rust: #C0532A;
-  --radius: 6px;
-  --shadow-sm: 0 1px 4px rgba(0,0,0,0.07);
-  --shadow-md: 0 4px 20px rgba(0,0,0,0.1);
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ink: #F4ECDD;
-    --ink-soft: #ccc;
-    --muted: #888;
-    --border: #2a2a28;
-    --bg: #1B1613;
-    --bg-card: #141412;
-    --bg-subtle: #181816;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --ink: #F4ECDD;
-  --ink-soft: #ccc;
-  --muted: #888;
-  --border: #2a2a28;
-  --bg: #1B1613;
-  --bg-card: #141412;
-  --bg-subtle: #181816;
-  color-scheme: dark;
-}
-
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-body{font-family:'Fraunces',Georgia,'Times New Roman',serif;background:var(--bg);color:var(--ink);overflow-x:hidden;-webkit-font-smoothing:antialiased;}
-
-.nav{
-  position:fixed;top:0;padding-top:env(safe-area-inset-top,0px);left:0;right:0;z-index:100;
-  background:#1B1613;border-bottom:2px solid #222;
-  display:flex;align-items:center;justify-content:space-between;
-  padding-left:24px;padding-right:24px;padding-bottom:0;
-  height:56px;
-}
-.nav-logo{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:22px;color:#F4ECDD;text-decoration:none;letter-spacing:-0.5px;text-transform:none;}
-.nav-logo .dot{color:#D9B98A;}
-.nav-links{display:flex;align-items:center;gap:6px;}
-.nav-hamburger{display:none;flex-direction:column;gap:4px;cursor:pointer;padding:8px 4px;background:none;border:none;}
-.nav-hamburger span{display:block;width:20px;height:2px;background:#fff;border-radius:2px;transition:transform .2s,opacity .2s;}
-.nav-hamburger.open span:nth-child(1){transform:translateY(6px) rotate(45deg);}
-.nav-hamburger.open span:nth-child(2){opacity:0;}
-.nav-hamburger.open span:nth-child(3){transform:translateY(-6px) rotate(-45deg);}
-@media(max-width:480px){
-  .nav-hamburger{display:flex;}
-  .nav-links{display:none;position:fixed;top:calc(56px + env(safe-area-inset-top,0px));left:0;right:0;background:#1B1613;border-bottom:2px solid #333;flex-direction:column;align-items:stretch;gap:0;padding:8px 16px 12px;z-index:200;}
-  .nav-links.open{display:flex;}
-  .nav-links a{padding:10px 16px;border-bottom:1px solid #222;font-size:14px;text-align:left;}
-  .nav-links a.btn{padding:12px 16px;}
-  .nav-links a:last-child{border-bottom:none;}
-}
-.hero-search-wrap{position:relative;max-width:560px;margin-bottom:36px;}
-.hero-search{display:flex;align-items:center;background:rgba(255,255,255,0.1);border:2px solid rgba(255,255,255,0.22);border-radius:8px;overflow:hidden;transition:border-color 0.15s;}
-.hero-search:focus-within{border-color:#D9B98A;background:rgba(255,255,255,0.14);}
-.hero-search input{flex:1;background:none;border:none;outline:none;color:#F4ECDD;font-size:16px;font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:700;padding:14px 16px;min-width:0;}
-.hero-search input::placeholder{color:rgba(245,245,240,0.4);font-weight:400;}
-.hero-search button{background:#D9B98A;border:none;cursor:pointer;padding:0 20px;height:52px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background 0.12s;}
-.hero-search button:hover{background:#C5A06F;}
-.hero-search button svg{color:#1B1613;}
-.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:6px;font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:14px;font-weight:800;cursor:pointer;border:none;text-decoration:none;transition:all 0.12s;white-space:nowrap;text-transform:uppercase;letter-spacing:0.04em;}
-.btn-primary{background:#D9B98A;color:#1B1613;}
-.btn-primary:hover{background:#C5A06F;}
-.btn-ghost{background:transparent;color:rgba(245,245,240,0.7);}
-.btn-ghost:hover{color:#F4ECDD;}
-.btn-ink{background:#1B1613;color:#F4ECDD;border:2px solid #1B1613;}
-.btn-ink:hover{background:#000;}
-.btn-outline-dark{background:transparent;color:#1B1613;border:2px solid #1B1613;}
-.btn-outline-dark:hover{background:#1B1613;color:#F4ECDD;}
-.btn-outline-white{background:transparent;color:#F4ECDD;border:2px solid rgba(245,245,240,0.4);}
-.btn-outline-white:hover{border-color:#F4ECDD;}
-.btn-lg{padding:14px 28px;font-size:15px;}
-
-.hero{min-height:90vh;background:#1B1613;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(100px + env(safe-area-inset-top,0px)) 24px 64px;position:relative;overflow:hidden;}
-.hero-photo{position:absolute;inset:0;z-index:0;}
-.hero-photo-slide{position:absolute;inset:0;background-size:cover;background-position:center 40%;opacity:0;transition:opacity 1.4s ease-in-out;}
-.hero-photo-slide.active{opacity:1;}
-.manifesto-bg{position:absolute;inset:0;background-size:cover;background-position:center 40%;opacity:0.12;z-index:0;}
-.hero-photo::after{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(to bottom, rgba(10,10,10,0.05) 0%, rgba(10,10,10,0.0) 30%, rgba(20,14,12,0.55) 62%, #1B1613 100%);}
-.hero-bg-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:clamp(140px,25vw,380px);text-transform:uppercase;letter-spacing:-0.04em;line-height:1;color:rgba(255,255,255,0.025);white-space:nowrap;pointer-events:none;user-select:none;}
-.hero-inner{position:relative;z-index:1;max-width:800px;}
-.hero-label{display:inline-block;font-family:'Space Mono',monospace;font-size:10px;font-weight:400;letter-spacing:0.2em;text-transform:uppercase;color:#D9B98A;margin-bottom:28px;}
-.hero h1{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:clamp(36px,9.4vw,110px);line-height:0.92;text-shadow:0 2px 24px rgba(0,0,0,.35);color:#F4ECDD;letter-spacing:-0.02em;text-transform:uppercase;margin-bottom:32px;}
-.hero h1 em{color:#D9B98A;font-style:normal;}
-.hero-sub{font-size:17px;line-height:1.65;color:rgba(245,236,221,0.92);text-shadow:0 1px 12px rgba(0,0,0,.45);max-width:460px;margin-bottom:36px;font-weight:700;}
-.hero-ctas{display:flex;gap:10px;flex-wrap:wrap;}
-.hero-divider{margin-top:72px;padding-top:28px;border-top:1px solid rgba(245,245,240,0.12);display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
-.hero-divider-label{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:rgba(245,245,240,0.35);}
-.pills{display:flex;gap:6px;flex-wrap:wrap;}
-.pill{font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:rgba(245,245,240,0.5);background:rgba(245,245,240,0.07);border:1px solid rgba(245,245,240,0.12);padding:5px 12px;border-radius:3px;text-decoration:none;cursor:pointer;}
-a.pill:hover{color:rgba(245,245,240,0.9);background:rgba(245,245,240,0.13);border-color:rgba(245,245,240,0.25);}
-
-.section{padding:80px 24px;}
-.section-dark{background:#1B1613;}
-.section-subtle{background:var(--bg-subtle);}
-.inner{max-width:1080px;margin:0 auto;}
-.section-eyebrow{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
-.section-eyebrow-yellow{color:#D9B98A;}
-h2.display{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:clamp(32px,5vw,56px);letter-spacing:-0.02em;line-height:0.95;text-transform:uppercase;}
-h2.display-white{color:#F4ECDD;}
-.section-sub{font-size:16px;color:var(--ink-soft);line-height:1.65;max-width:480px;margin-top:16px;font-weight:700;}
-.section-sub-white{color:rgba(245,245,240,0.55);}
-
-.strip-header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:28px;}
-.strip-header a{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:0.08em;font-weight:700;color:#D9B98A;text-decoration:none;text-transform:uppercase;}
-.strip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;}
-.strip-card{background:var(--bg-card);border-radius:6px;border:2px solid var(--border);overflow:hidden;text-decoration:none;color:var(--ink);transition:transform 0.12s,box-shadow 0.12s,border-color 0.12s;display:block;}
-.strip-card:hover{transform:translateY(-3px);box-shadow:0 4px 20px rgba(0,0,0,0.1);border-color:#D9B98A;}
-.strip-photo{width:100%;aspect-ratio:1;background:var(--bg-subtle);overflow:hidden;}
-.strip-photo img{width:100%;height:100%;object-fit:cover;}
-.strip-photo-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:36px;}
-.strip-body{padding:12px;}
-.strip-cat{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:0.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
-.strip-title{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.strip-price{font-family:'Space Mono',monospace;font-size:15px;color:#D9B98A;margin-top:6px;font-weight:700;background:#1B1613;display:inline-block;padding:2px 7px;border-radius:3px;}
-
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:48px;margin-top:52px;}
-@media(max-width:640px){.steps{grid-template-columns:1fr;gap:32px;}}
-.step{border-top:3px solid #D9B98A;padding-top:24px;}
-.step-num{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:0.14em;color:#D9B98A;margin-bottom:16px;}
-.step-title{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:22px;text-transform:uppercase;letter-spacing:-0.01em;margin-bottom:10px;}
-.step-desc{font-size:15px;color:var(--ink-soft);line-height:1.65;font-weight:700;}
-
-.fees-grid{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center;}
-@media(max-width:680px){.fees-grid{grid-template-columns:1fr;gap:40px;}}
-.fee-table{border:2px solid var(--border);border-radius:6px;overflow:hidden;margin-top:32px;}
-.fee-row{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);font-weight:800;font-size:15px;}
-.fee-row:last-child{border-bottom:none;}
-.fee-row.hl{background:#D9B98A;color:#1B1613;}
-.fee-val{font-family:'Space Mono',monospace;font-weight:700;}
-.fee-note{font-size:13px;color:var(--muted);line-height:1.6;margin-top:16px;font-weight:700;}
-
-.label-tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:40px;}
-@media(max-width:560px){.label-tiers{grid-template-columns:repeat(2,1fr);}}
-.label-tier{background:rgba(245,245,240,0.06);border:1px solid rgba(245,245,240,0.12);border-radius:6px;padding:20px 16px;text-align:center;}
-.tier-name{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:28px;text-transform:uppercase;color:#D9B98A;line-height:1;}
-.tier-range{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:0.1em;color:rgba(245,245,240,0.45);margin:6px 0;}
-.tier-price{font-family:'Space Mono',monospace;font-size:20px;font-weight:700;color:#F4ECDD;}
-.ship-note{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:0.08em;color:rgba(245,245,240,0.4);margin-top:24px;line-height:1.8;}
-
-.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:40px;}
-.cat-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px;background:var(--bg-card);border:2px solid var(--border);border-radius:6px;text-decoration:none;color:var(--ink);transition:all 0.12s;}
-.cat-card:hover{border-color:#D9B98A;background:#D9B98A;color:#1B1613;}
-.cat-icon{font-size:28px;line-height:1;}
-.cat-name{font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;text-align:center;}
-
-.manifesto-text{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:clamp(32px,6vw,64px);text-transform:uppercase;letter-spacing:-0.02em;line-height:0.95;color:#F4ECDD;margin-bottom:48px;}
-.manifesto-text em{color:#D9B98A;font-style:normal;}
-.manifesto-points{display:flex;flex-direction:column;gap:24px;max-width:640px;margin-bottom:56px;}
-.manifesto-point{font-size:16px;font-weight:700;color:rgba(245,245,240,0.6);line-height:1.65;}
-.manifesto-tagline{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:clamp(24px,4vw,40px);text-transform:uppercase;letter-spacing:0.04em;color:#D9B98A;}
-
-.final-cta{background:#D9B98A;padding:80px 24px;text-align:center;}
-.final-cta h2{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:clamp(32px,6vw,64px);text-transform:uppercase;letter-spacing:-0.02em;color:#1B1613;line-height:0.95;margin-bottom:16px;}
-.final-cta p{font-size:17px;font-weight:800;color:rgba(10,10,10,0.6);margin-bottom:36px;}
-.cta-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
-
-footer{background:#1B1613;padding:40px 24px;display:flex;flex-direction:column;align-items:center;gap:20px;border-top:2px solid #1a1a18;}
-.footer-logo{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:24px;text-transform:none;color:#F4ECDD;letter-spacing:-0.5px;}
-.footer-logo .dot{color:#D9B98A;}
-.footer-links{display:flex;gap:24px;}
-.footer-links a{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:rgba(245,245,240,0.4);text-decoration:none;}
-.footer-links a:hover{color:#D9B98A;}
-.footer-copy{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:0.1em;color:rgba(245,245,240,0.25);text-align:center;}
-.dot{display:inline-block;width:.2em;height:.15em;margin-left:.06em;border-radius:50%;background:#2AA6A1;font-size:0;vertical-align:baseline}</style>
+:root{--bg:#F6EEDF;--paper:#FCF8EF;--ink:#1B1613;--soft:#4A3F37;--muted:#7A6C60;--line:#E1D3BB;--tq:#14A5A0;--tqd:#0B5557;--tc:#CF5A2E;--gold:#F0B24A;--sand:#D9B98A;color-scheme:light;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Fraunces',Georgia,'Times New Roman',serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;overflow-x:hidden;line-height:1.5}
+a{color:inherit}
+.mono{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+.wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+/* nav */
+.nav{position:sticky;top:0;z-index:100;background:rgba(246,238,223,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.nav-in{max-width:1240px;margin:0 auto;padding:14px 28px;display:flex;align-items:center;justify-content:space-between}
+.nav-logo{font-weight:700;font-size:24px;letter-spacing:-.02em;text-decoration:none;color:var(--ink)}
+.nav-links{display:flex;align-items:center;gap:30px}
+.nav-links a{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;color:var(--soft)}
+.nav-links a:hover{color:var(--tc)}
+.btn{display:inline-block;font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;padding:15px 26px;border-radius:2px;border:1.5px solid var(--ink);transition:.15s;cursor:pointer;font-weight:700}
+.btn-ink{background:var(--ink);color:var(--paper)}
+.btn-ink:hover{background:var(--tc);border-color:var(--tc)}
+.btn-line{background:transparent;color:var(--ink)}
+.btn-line:hover{background:var(--ink);color:var(--paper)}
+.nav-links .btn{padding:10px 18px;color:var(--paper)}
+.nav-links .btn:hover{color:var(--paper)}
+.burger{display:none;flex-direction:column;gap:5px;background:none;border:none;padding:8px;cursor:pointer}
+.burger span{display:block;width:22px;height:2px;background:var(--ink)}
+@media(max-width:760px){.burger{display:flex}.nav-links{display:none;position:absolute;top:100%;left:0;right:0;background:var(--paper);flex-direction:column;align-items:stretch;gap:0;padding:8px 28px 18px;border-bottom:1px solid var(--line)}.nav-links.open{display:flex}.nav-links a{padding:14px 0;border-bottom:1px solid var(--line)}.nav-links .btn{margin-top:14px;text-align:center}}
+/* hero */
+.hero{padding:56px 0 88px}
+.hero-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:64px;align-items:center}
+.kicker{display:flex;align-items:center;gap:14px;color:var(--tc);margin-bottom:26px}
+.kicker::before{content:'';width:38px;height:1.5px;background:var(--tc)}
+h1{font-weight:600;font-size:clamp(44px,6.3vw,96px);line-height:1;letter-spacing:-.03em;margin-bottom:28px}
+h1 em{font-style:normal;color:var(--tqd);background:linear-gradient(transparent 82%,rgba(240,178,74,.55) 82%)}
+.lede{font-size:20px;line-height:1.55;color:var(--soft);max-width:520px;margin-bottom:34px}
+.search{display:flex;max-width:540px;border-bottom:2px solid var(--ink);margin-bottom:30px}
+.search input{flex:1;min-width:0;background:none;border:none;outline:none;font:inherit;font-size:18px;padding:14px 0;color:var(--ink)}
+.search input::placeholder{color:#a39585}
+.search button{background:none;border:none;cursor:pointer;padding:0 4px 0 14px;color:var(--ink)}
+.ctas{display:flex;gap:14px;flex-wrap:wrap}
+.stats{display:flex;gap:34px;margin-top:34px;flex-wrap:wrap}
+.stats .n{font-family:'Space Mono',monospace;font-weight:700;font-size:20px;color:var(--tqd);display:block}
+.stats .l{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.hero-art{position:relative}
+.arch{position:relative;aspect-ratio:4/5;border-radius:999px 999px 0 0;overflow:hidden;background:var(--tqd);box-shadow:0 30px 60px -30px rgba(27,22,19,.45)}
+.slide{position:absolute;inset:0;background-size:cover;background-position:center bottom;opacity:0;transition:opacity 1.4s ease}
+.slide.on{opacity:1}
+.record{position:absolute;left:-44px;bottom:44px;width:268px;background:var(--paper);border:1px solid var(--line);padding:18px 20px;box-shadow:0 18px 40px -16px rgba(27,22,19,.4);transform:rotate(-2deg)}
+.record .mono{color:var(--tc);font-size:10px;margin-bottom:10px;display:block}
+.record .row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px dashed var(--line);font-size:13px}
+.record .row span:first-child{color:var(--muted)}
+.record .row span:last-child{font-weight:600;text-align:right}
+@media(max-width:900px){.hero{padding:28px 0 60px}.hero-grid{grid-template-columns:1fr;gap:44px}.hero-art{max-width:460px;margin:0 auto;width:100%}.record{left:-8px;bottom:24px;width:230px}}
+/* band */
+.band{background:var(--tqd);color:#EADFC8}
+.band-in{max-width:1240px;margin:0 auto;padding:20px 28px;display:flex;justify-content:space-between;gap:20px 36px;flex-wrap:wrap}
+.band span{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase}
+.band b{color:var(--gold);font-weight:700;margin-right:8px}
+/* sections */
+.sec{padding:96px 0}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:48px;flex-wrap:wrap}
+h2{font-weight:600;font-size:clamp(34px,4.4vw,60px);line-height:1.04;letter-spacing:-.025em}
+.sec-head a{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;border-bottom:1.5px solid var(--ink);padding-bottom:3px}
+.eyebrow{color:var(--tc);margin-bottom:14px;display:block}
+/* categories */
+.cats{display:grid;grid-template-columns:repeat(7,1fr);gap:18px}
+.cat{text-decoration:none;display:block}
+.cat-art{aspect-ratio:3/4;border-radius:999px 999px 0 0;position:relative;overflow:hidden;background-size:cover;background-position:center;transition:transform .25s}
+.cat:hover .cat-art{transform:translateY(-6px)}
+.cat-name{font-weight:600;font-size:19px;margin-top:14px;line-height:1.15}
+.cat-go{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--tc);margin-top:6px;display:block}
+.scene{position:absolute;inset:0}
+@media(max-width:1000px){.cats{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:560px){.cats{grid-template-columns:repeat(2,1fr);gap:22px 16px}}
+/* listings */
+.paper{background:var(--paper);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:22px}
+.card{text-decoration:none;display:block}
+.card-ph{aspect-ratio:4/5;border-radius:999px 999px 0 0;overflow:hidden;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--sand);font-size:28px}
+.card-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.card .c{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--tc);margin-top:14px}
+.card .t{font-weight:600;font-size:18px;line-height:1.25;margin-top:4px}
+.card .p{font-family:'Space Mono',monospace;font-weight:700;font-size:14px;margin-top:6px}
+.empty{grid-column:1/-1;padding:40px 0;color:var(--muted)}
+@media(max-width:1000px){.grid5{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:560px){.grid5{grid-template-columns:repeat(2,1fr);gap:22px 14px}}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
+.step{border-top:2px solid var(--ink);padding-top:22px}
+.step .num{font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.16em;color:var(--tc)}
+.step h3{font-weight:600;font-size:30px;margin:10px 0 10px;letter-spacing:-.02em}
+.step p{color:var(--soft);font-size:17px;line-height:1.6}
+@media(max-width:800px){.steps{grid-template-columns:1fr;gap:30px}}
+/* fees */
+.fees{display:grid;grid-template-columns:1fr 1fr;gap:72px;align-items:center}
+.fees p{font-size:19px;line-height:1.6;color:var(--soft);margin:20px 0 30px;max-width:520px}
+.receipt{background:#fff;border:1px solid var(--line);padding:30px 32px;box-shadow:0 24px 50px -28px rgba(27,22,19,.35);position:relative}
+.receipt::after{content:'';position:absolute;left:0;right:0;bottom:-8px;height:8px;background:radial-gradient(circle at 6px 0,transparent 5px,#fff 5.5px) 0 0/12px 8px}
+.receipt .mono{color:var(--muted);display:block;margin-bottom:12px}
+.rrow{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px dashed var(--line);font-size:17px}
+.rrow.big{border:none;border-top:2px solid var(--ink);margin-top:8px;font-weight:700;font-size:24px;color:var(--tqd)}
+@media(max-width:860px){.fees{grid-template-columns:1fr;gap:44px}}
+/* shipping */
+.ship{background:var(--tqd);color:#F4ECDD;padding:96px 0}
+.ship h2{color:#F6EEDF}
+.ship p.lede2{font-size:19px;line-height:1.6;color:#CFE3DE;max-width:560px;margin:18px 0 44px}
+.tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid rgba(255,255,255,.25)}
+.tier{padding:28px 24px;border-right:1px solid rgba(255,255,255,.25)}
+.tier:last-child{border:none}
+.tier .tn{font-family:'Space Mono',monospace;letter-spacing:.16em;color:var(--gold);font-size:12px;font-weight:700}
+.tier .tr{font-size:14px;color:#BCD6D0;margin:6px 0 14px}
+.tier .tp{font-weight:600;font-size:44px;letter-spacing:-.02em}
+.note{font-size:14px;color:#A9C9C2;margin-top:22px;max-width:760px}
+@media(max-width:700px){.tiers{grid-template-columns:repeat(2,1fr)}.tier:nth-child(2){border-right:none}.tier:nth-child(-n+2){border-bottom:1px solid rgba(255,255,255,.25)}}
+/* protection */
+.prot{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:48px}
+.prot div{border-top:1.5px solid var(--ink);padding-top:18px}
+.prot .mono{color:var(--tc);display:block;margin-bottom:8px}
+.prot h4{font-weight:600;font-size:24px;margin-bottom:8px;letter-spacing:-.01em}
+.prot p{color:var(--soft);line-height:1.6}
+@media(max-width:800px){.prot{grid-template-columns:1fr;gap:28px}}
+/* manifesto */
+.mani{position:relative;overflow:hidden;background:#16110F;color:#F4ECDD;padding:120px 0 150px}
+.mani-bg{position:absolute;left:0;right:0;bottom:0;height:70%;background:url(/img/hero-3.svg) center bottom/cover no-repeat;opacity:.5}
+.mani .wrap{position:relative}
+.mani h2{font-size:clamp(46px,8vw,120px);line-height:.96;letter-spacing:-.035em;margin-bottom:50px}
+.mani h2 em{font-style:normal;color:var(--gold)}
+.mani-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;max-width:1080px}
+.mani-cols p{font-size:17px;line-height:1.65;color:#D9CDB6;border-top:1px solid rgba(244,236,221,.3);padding-top:18px}
+.mani .tag{margin-top:60px;color:var(--gold)}
+@media(max-width:800px){.mani-cols{grid-template-columns:1fr;gap:26px}}
+/* final */
+.final{background:var(--tc);color:#FFF6E8;text-align:center;padding:110px 28px}
+.final h2{font-size:clamp(40px,6.5vw,88px);margin-bottom:18px}
+.final p{font-size:20px;margin-bottom:34px;opacity:.92}
+.final .btn-ink{background:var(--ink);border-color:var(--ink);color:#F6EEDF}
+.final .btn-line{border-color:#FFF6E8;color:#FFF6E8}
+.final .btn-line:hover{background:#FFF6E8;color:var(--tc)}
+footer{background:var(--paper);border-top:1px solid var(--line);padding:56px 0 48px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
+.foot-logo{font-weight:700;font-size:24px;letter-spacing:-.02em}
+.foot-links{display:flex;gap:26px;flex-wrap:wrap}
+.foot-links a{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;color:var(--soft)}
+.foot-links a:hover{color:var(--tc)}
+.copy{width:100%;color:var(--muted);font-size:14px;margin-top:8px}
+</style>
 </head>
 <body>
-
-<nav class="nav">
+<nav class="nav"><div class="nav-in">
   <a href="/" class="nav-logo"><span style="display:inline-flex;align-items:center;gap:9px"><svg width="25" height="32" viewBox="0 0 200 260" aria-hidden="true" style="display:block;flex:none"><clipPath id="hcn"><path d="M0,260V100A100,100 0 0 1 200,100V260Z"/></clipPath><g clip-path="url(#hcn)"><rect width="200" height="260" fill="#F6DDB0"/><circle cx="100" cy="120" r="52" fill="#F0B24A"/><polygon fill="#CF5A2E" points="0,170 40,170 40,146 100,146 100,164 150,164 150,140 200,140 200,260 0,260"/><polygon fill="#14A5A0" points="0,222 56,222 56,196 120,196 120,214 200,214 200,260 0,260"/></g></svg><span>Heirloom<span style="font-family:'Space Mono',monospace;font-weight:400;font-size:.46em;letter-spacing:.3em;color:#CF5A2E;margin-left:.7em;vertical-align:middle">TRADES</span></span></span></a>
   <div class="nav-links" id="navLinks">
-    <a href="/marketplace" class="btn btn-ghost">Shop</a>
-    <a href="/about" class="btn btn-ghost">About</a>
-    <a href="/sell-your-gear" class="btn btn-primary">Sell a Piece</a>
+    <a href="/marketplace">Shop</a><a href="/about">About</a><a href="/sell-your-gear">Sell</a>
+    <a href="/portal" class="btn btn-ink">Seller login</a>
   </div>
-  <button class="nav-hamburger" id="navHamburger" aria-label="Menu" onclick="toggleNav()">
-    <span></span><span></span><span></span>
-  </button>
-</nav>
+  <button class="burger" id="burger" aria-label="Menu" onclick="toggleNav()"><span></span><span></span><span></span></button>
+</div></nav>
 
-<section class="hero">
-  <div class="hero-photo">
-    <div class="hero-photo-slide active" style="background-image:url(/img/hero-1.jpg),url(/img/hero-1.svg)"></div>
-    <div class="hero-photo-slide" style="background-image:url(/img/hero-2.jpg),url(/img/hero-2.svg)"></div>
-    <div class="hero-photo-slide" style="background-image:url(/img/hero-3.jpg),url(/img/hero-3.svg)"></div>
+<header class="hero"><div class="wrap hero-grid">
+  <div>
+    <div class="kicker mono">Native American art · documented resale</div>
+    <h1>Pieces with <em>provenance.</em></h1>
+    <p class="lede">Pottery, jewelry, weavings and more, each listing documented and reviewed by hand before it goes live. Prepaid shipping. One flat fee.</p>
+    <form class="search" onsubmit="heroSearch(event)">
+      <input type="search" id="heroSearchInput" placeholder="Search a jar, a bracelet, a rug…" autocomplete="off" aria-label="Search">
+      <button type="submit" aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button>
+    </form>
+    <div class="ctas"><a href="/marketplace" class="btn btn-ink">Shop the market</a><a href="/portal" class="btn btn-line">Sell a piece</a></div>
+    <div class="stats" id="heroStats"></div>
   </div>
-  <div class="hero-bg-text"></div>
-  <div class="hero-inner">
-    <div class="hero-label">Native American art, documented resale</div>
-    <h1>pieces with<br><em>provenance.</em></h1>
-    <p class="hero-sub">Resale pottery, jewelry, weavings and more, each listing documented and reviewed by hand. Prepaid shipping. Flat 15% fee. Secure checkout.</p>
-    <div class="hero-search-wrap">
-      <form class="hero-search" onsubmit="heroSearch(event)">
-        <input type="search" id="heroSearchInput" placeholder="Search — Acoma jar, Zuni inlay, Navajo rug…" autocomplete="off">
-        <button type="submit" aria-label="Search">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-        </button>
-      </form>
+  <div class="hero-art">
+    <div class="arch">
+      <div class="slide on" style="background-image:url(/img/hero-1.jpg),url(/img/hero-1.svg)"></div>
+      <div class="slide" style="background-image:url(/img/hero-2.jpg),url(/img/hero-2.svg)"></div>
+      <div class="slide" style="background-image:url(/img/hero-3.jpg),url(/img/hero-3.svg)"></div>
     </div>
-    <div class="hero-ctas">
-      <a href="/marketplace" class="btn btn-primary btn-lg">Shop the Market</a>
-      <a href="/portal" class="btn btn-outline-white btn-lg">Start Selling</a>
-    </div>
-    <div id="heroStats" style="display:flex;gap:24px;margin-top:20px;flex-wrap:wrap;"></div>
-    <div class="hero-divider">
-      <span class="hero-divider-label">Categories</span>
-      <div class="pills">
-        <a class="pill" href="/gear/pottery">Pottery</a>
-        <a class="pill" href="/gear/jewelry">Jewelry</a>
-        <a class="pill" href="/gear/weavings">Weavings</a>
-        <a class="pill" href="/gear/baskets">Baskets</a>
-        <a class="pill" href="/gear/carvings">Carvings</a>
-        <a class="pill" href="/gear/paintings">Paintings</a>
-        <a class="pill" href="/gear/beadwork">Beadwork</a>
-      </div>
+    <div class="record">
+      <span class="mono">Example listing record</span>
+      <div class="row"><span>Category</span><span>Pottery</span></div>
+      <div class="row"><span>Maker</span><span>Seller-stated</span></div>
+      <div class="row"><span>Provenance</span><span>Documented</span></div>
+      <div class="row"><span>Reviewed</span><span>By hand</span></div>
     </div>
   </div>
-</section>
+</div></header>
 
-<section class="section section-subtle">
-  <div class="inner">
-    <div class="strip-header">
-      <div>
-        <div class="section-eyebrow">Just listed</div>
-        <h2 class="display" style="font-size:clamp(22px,3vw,32px);">Just in</h2>
-      </div>
-      <a href="/marketplace">Browse all →</a>
-    </div>
-    <div class="strip-grid" id="recentGrid">
-      <div style="grid-column:1/-1;text-align:center;padding:48px;color:var(--muted);font-family:'Space Mono',monospace;font-size:12px;letter-spacing:0.1em;">Loading…</div>
-    </div>
-  </div>
-</section>
+<div class="band"><div class="band-in">
+  <span><b>01</b>Reviewed by hand</span><span><b>02</b>IACA attestation</span><span><b>03</b>72-hour buyer window</span><span><b>04</b>Flat 15% fee</span>
+</div></div>
 
-<section class="section">
-  <div class="inner">
-    <div class="section-eyebrow">How it works</div>
-    <h2 class="display">Three steps.<br>Done.</h2>
-    <div class="steps">
-      <div class="step">
-        <div class="step-num">01 —</div>
-        <div class="step-title">List it</div>
-        <p class="step-desc">Add photos, document the maker and where the piece came from, pick a shipping weight. No listing fee. We review before it goes live.</p>
-      </div>
-      <div class="step">
-        <div class="step-num">02 —</div>
-        <div class="step-title">Sell it</div>
-        <p class="step-desc">Buyer pays securely through Stripe. You keep 85%. Flat rate, no surprises.</p>
-      </div>
-      <div class="step">
-        <div class="step-num">03 —</div>
-        <div class="step-title">Ship it</div>
-        <p class="step-desc">Prepaid label arrives the moment the sale clears. Wrap it carefully and drop it off.</p>
-      </div>
-    </div>
+<section class="sec"><div class="wrap">
+  <div class="sec-head"><div><span class="eyebrow mono">Browse</span><h2>Shop by tradition</h2></div><a href="/marketplace">All pieces →</a></div>
+  <div class="cats">
+    <a class="cat" href="/gear/pottery"><div class="cat-art" style="background-image:url(/img/cat-pottery.jpg)"><svg class="scene" viewBox="0 0 150 200" preserveAspectRatio="xMidYMid slice"><rect width="150" height="200" fill="#F6DDB0"/><circle cx="75" cy="86" r="34" fill="#F0B24A"/><polygon fill="#CF5A2E" points="0,120 30,120 30,104 80,104 80,116 120,116 120,98 150,98 150,200 0,200"/><polygon fill="#14A5A0" points="0,160 40,160 40,140 100,140 100,152 150,152 150,200 0,200"/></svg></div><div class="cat-name">Pueblo pottery</div><span class="cat-go">Shop →</span></a>
+    <a class="cat" href="/gear/jewelry"><div class="cat-art" style="background-image:url(/img/cat-jewelry.jpg)"><svg class="scene" viewBox="0 0 150 200" preserveAspectRatio="xMidYMid slice"><rect width="150" height="200" fill="#BFE3DD"/><circle cx="52" cy="80" r="30" fill="#FFF1C2"/><polygon fill="#0B5557" points="0,130 40,130 40,108 90,108 90,124 150,124 150,200 0,200"/><polygon fill="#14A5A0" points="0,170 50,170 50,150 110,150 110,162 150,162 150,200 0,200"/></svg></div><div class="cat-name">Jewelry</div><span class="cat-go">Shop →</span></a>
+    <a class="cat" href="/gear/weavings"><div class="cat-art" style="background-image:url(/img/cat-weavings.jpg)"><svg class="scene" viewBox="0 0 150 200" preserveAspectRatio="xMidYMid slice"><rect width="150" height="200" fill="#F2B880"/><circle cx="100" cy="92" r="30" fill="#FFE2A0"/><polygon fill="#9B4326" points="0,126 36,126 36,106 84,106 84,120 124,120 124,100 150,100 150,200 0,200"/><polygon fill="#5A2418" points="0,168 44,168 44,150 104,150 104,160 150,160 150,200 0,200"/></svg></div><div class="cat-name">Weavings &amp; textiles</div><span class="cat-go">Shop →</span></a>
+    <a class="cat" href="/gear/baskets"><div class="cat-art" style="background-image:url(/img/cat-baskets.jpg)"><svg class="scene" viewBox="0 0 150 200" preserveAspectRatio="xMidYMid slice"><rect width="150" height="200" fill="#E9C79A"/><circle cx="60" cy="96" r="32" fill="#CF5A2E"/><polygon fill="#8A5A34" points="0,134 30,134 30,114 90,114 90,128 130,128 130,110 150,110 150,200 0,200"/><polygon fill="#3C2318" points="0,172 50,172 50,154 110,154 110,166 150,166 150,200 0,200"/></svg></div><div class="cat-name">Baskets</div><span class="cat-go">Shop →</span></a>
+    <a class="cat" href="/gear/carvings"><div class="cat-art" style="background-image:url(/img/cat-carvings.jpg)"><svg class="scene" viewBox="0 0 150 200" preserveAspectRatio="xMidYMid slice"><rect width="150" height="200" fill="#2A8C8A"/><circle cx="90" cy="84" r="30" fill="#F0B24A"/><polygon fill="#CF5A2E" points="0,128 36,128 36,110 88,110 88,124 128,124 128,106 150,106 150,200 0,200"/><polygon fill="#16110F" points="0,170 40,170 40,152 100,152 100,164 150,164 150,200 0,200"/></svg></div><div class="cat-name">Carvings</div><span class="cat-go">Shop →</span></a>
+    <a class="cat" href="/gear/paintings"><div class="cat-art" style="background-image:url(/img/cat-paintings.jpg)"><svg class="scene" viewBox="0 0 150 200" preserveAspectRatio="xMidYMid slice"><rect width="150" height="200" fill="#5A2E5C"/><circle cx="62" cy="104" r="28" fill="#FFC36B"/><polygon fill="#6A2B3C" points="0,132 34,132 34,114 82,114 82,128 124,128 124,110 150,110 150,200 0,200"/><polygon fill="#2E1522" points="0,170 46,170 46,152 104,152 104,164 150,164 150,200 0,200"/></svg></div><div class="cat-name">Paintings &amp; prints</div><span class="cat-go">Shop →</span></a>
+    <a class="cat" href="/gear/beadwork"><div class="cat-art" style="background-image:url(/img/cat-beadwork.jpg)"><svg class="scene" viewBox="0 0 150 200" preserveAspectRatio="xMidYMid slice"><rect width="150" height="200" fill="#F6DDB0"/><circle cx="96" cy="80" r="30" fill="#14A5A0"/><polygon fill="#CF5A2E" points="0,124 40,124 40,104 92,104 92,118 130,118 130,100 150,100 150,200 0,200"/><polygon fill="#0B5557" points="0,166 44,166 44,148 108,148 108,160 150,160 150,200 0,200"/></svg></div><div class="cat-name">Beadwork</div><span class="cat-go">Shop →</span></a>
   </div>
-</section>
+</div></section>
 
-<section class="section section-subtle">
-  <div class="inner">
-    <div class="fees-grid">
-      <div>
-        <div class="section-eyebrow">Transparent pricing</div>
-        <h2 class="display">You keep 85%.<br>Always.</h2>
-        <p class="section-sub">eBay takes up to 13.25% and buries the math. Heirloom is one flat rate — sell a $200 piece, walk with $170. No insertion fees, no featured listing upsells. And 10% of our fee goes to the Native Arts and Cultures Foundation, a Native-led nonprofit supporting Native artists.</p>
-        <div style="margin-top:32px;">
-          <a href="/portal" class="btn btn-primary btn-lg">Start Selling</a>
-        </div>
-      </div>
-      <div>
-        <div class="fee-table">
-          <div class="fee-row"><span>Asking price</span><span class="fee-val">$200.00</span></div>
-          <div class="fee-row"><span>Platform fee (15%)</span><span class="fee-val" style="color:#C0532A;">− $30.00</span></div>
-          <div class="fee-row"><span>Stripe processing</span><span class="fee-val" style="color:var(--muted);font-size:12px;">covered</span></div>
-          <div class="fee-row hl"><span>You receive</span><span class="fee-val">$170.00</span></div>
-        </div>
-      </div>
-    </div>
+<section class="sec paper"><div class="wrap">
+  <div class="sec-head"><div><span class="eyebrow mono">Just listed</span><h2>New to the market</h2></div><a href="/marketplace">Browse all →</a></div>
+  <div class="grid5" id="recentGrid"><div class="empty mono">Loading…</div></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <span class="eyebrow mono">How it works</span><h2 style="margin-bottom:52px;max-width:780px">Documented before it&rsquo;s displayed.</h2>
+  <div class="steps">
+    <div class="step"><span class="num">01</span><h3>List it</h3><p>Add photos, document the maker and where the piece came from, pick a shipping weight. No listing fee. We review every listing before it goes live.</p></div>
+    <div class="step"><span class="num">02</span><h3>Sell it</h3><p>The buyer pays securely through Stripe. You keep 85%. Flat rate, no surprises.</p></div>
+    <div class="step"><span class="num">03</span><h3>Ship it</h3><p>A prepaid label arrives the moment the sale clears. Wrap the piece carefully and drop it off.</p></div>
   </div>
-</section>
+</div></section>
 
-<section class="section section-dark">
-  <div class="inner">
-    <div class="section-eyebrow section-eyebrow-yellow">Prepaid shipping</div>
-    <h2 class="display display-white">We handle<br>the label.</h2>
-    <p class="section-sub section-sub-white">Pick a weight tier when you list. Your label arrives the moment your piece sells. Buyer pays — it's baked into their checkout total.</p>
-    <div class="label-tiers">
-      <div class="label-tier"><div class="tier-name">XS</div><div class="tier-range">0 – 1 lb</div><div class="tier-price">$6</div></div>
-      <div class="label-tier"><div class="tier-name">SM</div><div class="tier-range">1 – 5 lb</div><div class="tier-price">$10</div></div>
-      <div class="label-tier"><div class="tier-name">MD</div><div class="tier-range">5 – 20 lb</div><div class="tier-price">$16</div></div>
-      <div class="label-tier"><div class="tier-name">LG</div><div class="tier-range">20+ lb</div><div class="tier-price">$45</div></div>
-    </div>
-    <p class="ship-note">Small jewelry = XS · Most pottery and baskets = SM or MD · Large rugs = LG · Pack fragile pieces well. When in doubt, round up.</p>
+<section class="sec paper"><div class="wrap fees">
+  <div>
+    <span class="eyebrow mono">Transparent pricing</span>
+    <h2>You keep 85%.<br>Always.</h2>
+    <p>eBay takes up to 13.25% and buries the math. Heirloom is one flat rate: sell a $200 piece, walk away with $170. No insertion fees, no featured-listing upsells. And 10% of our fee goes to the Native Arts and Cultures Foundation, a Native-led nonprofit supporting Native artists.</p>
+    <a href="/portal" class="btn btn-ink">Start selling</a>
   </div>
-</section>
-
-<section class="section section-subtle">
-  <div class="inner">
-    <div class="section-eyebrow">Buyer protection</div>
-    <h2 class="display">Buy with<br>confidence.</h2>
-    <p class="section-sub">Every purchase on Heirloom includes a 72-hour window after delivery to flag any issues. If something's wrong, you can report it before the seller ever gets paid.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:32px;">
-      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:20px;">
-        <div style="font-size:28px;margin-bottom:10px;">🛡️</div>
-        <div style="font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:700;font-size:15px;margin-bottom:6px;color:var(--ink);">Payout hold</div>
-        <div style="font-size:13px;color:var(--ink-soft);line-height:1.55;">Seller payment is held until 72 hours after delivery. You get a real window to confirm everything's right.</div>
-      </div>
-      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:20px;">
-        <div style="font-size:28px;margin-bottom:10px;">📋</div>
-        <div style="font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:700;font-size:15px;margin-bottom:6px;color:var(--ink);">Easy disputes</div>
-        <div style="font-size:13px;color:var(--ink-soft);line-height:1.55;">Item not as described? Didn't show up? File a dispute directly from your confirmation email. No hoops.</div>
-      </div>
-      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:20px;">
-        <div style="font-size:28px;margin-bottom:10px;">⏱️</div>
-        <div style="font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:700;font-size:15px;margin-bottom:6px;color:var(--ink);">24-hr response</div>
-        <div style="font-size:13px;color:var(--ink-soft);line-height:1.55;">Heirloom reviews every dispute within 24 hours and resolves it before any money moves.</div>
-      </div>
-    </div>
+  <div class="receipt">
+    <span class="mono">Sample sale</span>
+    <div class="rrow"><span>Asking price</span><span>$200.00</span></div>
+    <div class="rrow"><span>Platform fee (15%)</span><span style="color:var(--tc)">− $30.00</span></div>
+    <div class="rrow"><span>Stripe processing</span><span style="color:var(--muted)">covered</span></div>
+    <div class="rrow big"><span>You receive</span><span>$170.00</span></div>
   </div>
-</section>
+</div></section>
 
-<section class="section">
-  <div class="inner">
-    <div class="section-eyebrow">Browse by category</div>
-    <h2 class="display">Browse by<br>tradition.</h2>
-    <div class="cat-grid">
-      <a href="/gear/pottery" class="cat-card"><div class="cat-icon">🏺</div><div class="cat-name">Pueblo Pottery</div></a>
-      <a href="/gear/jewelry" class="cat-card"><div class="cat-icon">💍</div><div class="cat-name">Jewelry</div></a>
-      <a href="/gear/weavings" class="cat-card"><div class="cat-icon">🧶</div><div class="cat-name">Weavings &amp; Textiles</div></a>
-      <a href="/gear/baskets" class="cat-card"><div class="cat-icon">🧺</div><div class="cat-name">Baskets</div></a>
-      <a href="/gear/carvings" class="cat-card"><div class="cat-icon">🪵</div><div class="cat-name">Carvings</div></a>
-      <a href="/gear/paintings" class="cat-card"><div class="cat-icon">🖼️</div><div class="cat-name">Paintings &amp; Prints</div></a>
-      <a href="/gear/beadwork" class="cat-card"><div class="cat-icon">📿</div><div class="cat-name">Beadwork</div></a>
-    </div>
+<section class="ship"><div class="wrap">
+  <span class="eyebrow mono" style="color:var(--gold)">Prepaid shipping</span>
+  <h2>We handle the label.</h2>
+  <p class="lede2">Pick a weight tier when you list. Your label arrives the moment your piece sells. The buyer pays; it&rsquo;s built into their checkout total.</p>
+  <div class="tiers">
+    <div class="tier"><div class="tn">XS</div><div class="tr">0 – 1 lb</div><div class="tp">$6</div></div>
+    <div class="tier"><div class="tn">SM</div><div class="tr">1 – 5 lb</div><div class="tp">$10</div></div>
+    <div class="tier"><div class="tn">MD</div><div class="tr">5 – 20 lb</div><div class="tp">$16</div></div>
+    <div class="tier"><div class="tn">LG</div><div class="tr">20+ lb</div><div class="tp">$45</div></div>
   </div>
-</section>
+  <p class="note">Small jewelry is XS. Most pottery and baskets are SM or MD. Large rugs are LG. Pack fragile pieces well, and when in doubt, round up.</p>
+</div></section>
 
-<section class="section section-dark" style="position:relative;overflow:hidden;">
-  <div class="manifesto-bg"></div>
-  <div class="inner" style="position:relative;z-index:1;">
-    <div class="manifesto-text">know what<br><em>you are buying.</em></div>
-    <div class="manifesto-points">
-      <p class="manifesto-point">Every listing carries the seller's documented provenance. We review each one by hand before it goes live, and maker details show as seller-stated until verified.</p>
-      <p class="manifesto-point">Sellers attest that every piece is described truthfully under the Indian Arts and Crafts Act. We screen out eagle and other protected feathers, sacred or ceremonial items, and anything tied to burials.</p>
-      <p class="manifesto-point">Heirloom is for the second life of a piece. To buy new work, go straight to living artists at their own markets and galleries.</p>
-    </div>
-    <div class="manifesto-tagline">Documented. Reviewed. Passed on.</div>
+<section class="sec"><div class="wrap">
+  <span class="eyebrow mono">Buyer protection</span><h2>Buy with confidence.</h2>
+  <div class="prot">
+    <div><span class="mono">01</span><h4>Payout hold</h4><p>Seller payment is held until 72 hours after delivery, so you have a real window to confirm everything is right.</p></div>
+    <div><span class="mono">02</span><h4>Easy disputes</h4><p>Not as described, or didn&rsquo;t arrive? File a dispute straight from your confirmation email. No hoops.</p></div>
+    <div><span class="mono">03</span><h4>24-hour response</h4><p>We review every dispute within 24 hours and resolve it before any money moves.</p></div>
   </div>
-</section>
+</div></section>
 
-<section class="final-cta">
-  <h2>a piece worth<br>passing on?</h2>
+<section class="mani"><div class="mani-bg"></div><div class="wrap">
+  <h2>Know what<br><em>you are buying.</em></h2>
+  <div class="mani-cols">
+    <p>Every listing carries the seller&rsquo;s documented provenance. We review each one by hand before it goes live, and maker details show as seller-stated until verified.</p>
+    <p>Sellers attest that every piece is described truthfully under the Indian Arts and Crafts Act. We screen out eagle and other protected feathers, sacred or ceremonial items, and anything tied to burial or human remains.</p>
+    <p>Heirloom is for the second life of a piece. To buy new work, go straight to living artists at their own markets and galleries.</p>
+  </div>
+  <div class="tag mono">Documented. Reviewed. Passed on.</div>
+</div></section>
+
+<section class="final">
+  <h2>A piece worth passing on?</h2>
   <p>List in minutes. Keep 85%. Every listing reviewed. Shipping handled.</p>
-  <div class="cta-btns">
-    <a href="/portal" class="btn btn-ink btn-lg">List a Piece</a>
-    <a href="/marketplace" class="btn btn-outline-dark btn-lg">Shop the Market</a>
-  </div>
+  <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap"><a href="/portal" class="btn btn-ink">List a piece</a><a href="/marketplace" class="btn btn-line">Shop the market</a></div>
 </section>
 
-<footer>
-  <div class="footer-logo"><span style="display:inline-flex;align-items:center;gap:9px"><svg width="25" height="32" viewBox="0 0 200 260" aria-hidden="true" style="display:block;flex:none"><clipPath id="hcn"><path d="M0,260V100A100,100 0 0 1 200,100V260Z"/></clipPath><g clip-path="url(#hcn)"><rect width="200" height="260" fill="#F6DDB0"/><circle cx="100" cy="120" r="52" fill="#F0B24A"/><polygon fill="#CF5A2E" points="0,170 40,170 40,146 100,146 100,164 150,164 150,140 200,140 200,260 0,260"/><polygon fill="#14A5A0" points="0,222 56,222 56,196 120,196 120,214 200,214 200,260 0,260"/></g></svg><span>Heirloom<span style="font-family:'Space Mono',monospace;font-weight:400;font-size:.46em;letter-spacing:.3em;color:#CF5A2E;margin-left:.7em;vertical-align:middle">TRADES</span></span></span></div>
-  <div class="footer-links">
-    <a href="/marketplace">Shop</a>
-    <a href="/sell-your-gear">Sell</a>
-    <a href="mailto:marketplace@heirloomtrades.com">Contact</a>
-    <a href="/privacy">Privacy</a>
-    <a href="/terms">Terms</a>
-  </div>
-  <div class="footer-copy">© 2026 Heirloom Trades · pieces worth passing on.</div>
-</footer>
+<footer><div class="wrap foot">
+  <div class="foot-logo"><span style="display:inline-flex;align-items:center;gap:9px"><svg width="25" height="32" viewBox="0 0 200 260" aria-hidden="true" style="display:block;flex:none"><clipPath id="hcn"><path d="M0,260V100A100,100 0 0 1 200,100V260Z"/></clipPath><g clip-path="url(#hcn)"><rect width="200" height="260" fill="#F6DDB0"/><circle cx="100" cy="120" r="52" fill="#F0B24A"/><polygon fill="#CF5A2E" points="0,170 40,170 40,146 100,146 100,164 150,164 150,140 200,140 200,260 0,260"/><polygon fill="#14A5A0" points="0,222 56,222 56,196 120,196 120,214 200,214 200,260 0,260"/></g></svg><span>Heirloom<span style="font-family:'Space Mono',monospace;font-weight:400;font-size:.46em;letter-spacing:.3em;color:#CF5A2E;margin-left:.7em;vertical-align:middle">TRADES</span></span></span></div>
+  <div class="foot-links"><a href="/marketplace">Shop</a><a href="/sell-your-gear">Sell</a><a href="mailto:marketplace@heirloomtrades.com">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  <div class="copy">© 2026 Heirloom Trades · pieces worth passing on.</div>
+</div></footer>
 
 <script>
 const API = window.location.origin;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function heroSearch(e){e.preventDefault();const q=document.getElementById('heroSearchInput').value.trim();window.location.href='/marketplace'+(q?'?q='+encodeURIComponent(q):'');}
 async function loadStats(){
   try{
-    const r=await fetch(`${API}/stats`);
-    const d=await r.json();
-    const el=document.getElementById('heroStats');
-    if(!el||!d.listings)return;
-    const stat=(n,label)=>`<div style="display:flex;flex-direction:column;gap:2px;"><span style="font-family:'Space Mono',monospace;font-size:16px;font-weight:700;color:#D9B98A;">${n}</span><span style="font-size:11px;color:rgba(245,245,240,0.6);letter-spacing:0.08em;text-transform:uppercase;">${label}</span></div>`;
-    const givenDollars = d.donated ? '$'+Math.round(d.donated/100).toLocaleString() : null;
-    el.innerHTML=stat(d.listings,'active listings')+stat(d.sales,'items sold')+stat(d.sellers,'sellers');
+    const d=await (await fetch(`${API}/stats`)).json();
+    const el=document.getElementById('heroStats'); if(!el||!d.listings)return;
+    const st=(n,l)=>`<div><span class="n">${esc(n)}</span><span class="l">${l}</span></div>`;
+    el.innerHTML=st(d.listings,'active listings')+st(d.sales,'sold')+st(d.sellers,'sellers');
   }catch(e){}
 }
 loadStats();
-async function loadRecent() {
-  try {
-    const res = await fetch(`${API}/listings?limit=5`);
-    const data = await res.json();
-    const listings = (data.listings || []).slice(0, 5);
-    const grid = document.getElementById('recentGrid');
-    if (!listings.length) {
-      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:48px;color:var(--muted);font-family:'Space Mono',monospace;font-size:12px;">No listings yet. <a href="/sell-your-gear" style="color:#D9B98A;">Be the first →</a></div>`;
-      return;
-    }
-    grid.innerHTML = listings.map(l => `
-      <a href="/marketplace" class="strip-card">
-        <div class="strip-photo">${l.photos?.length ? `<img src="${API}${l.photos[0]}" alt="${l.title}" loading="lazy">` : `<div class="strip-photo-ph">◉</div>`}</div>
-        <div class="strip-body">
-          <div class="strip-cat">${l.category}</div>
-          <div class="strip-title">${l.title}</div>
-          <div class="strip-price">$${Number(l.price).toFixed(0)}</div>
-        </div>
-      </a>`).join('');
-  } catch(e) {
-    document.getElementById('recentGrid').innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:48px;"><a href="/marketplace" style="color:#D9B98A;font-weight:800;font-family:'Space Mono',monospace;font-size:12px;letter-spacing:0.1em;">Browse the marketplace →</a></div>`;
-  }
+async function loadRecent(){
+  const grid=document.getElementById('recentGrid');
+  try{
+    const data=await (await fetch(`${API}/listings?limit=5`)).json();
+    const ls=(data.listings||[]).slice(0,5);
+    if(!ls.length){grid.innerHTML=`<div class="empty">Our first pieces are being reviewed now. <a href="/sell-your-gear" style="color:var(--tc)">Be the first to list →</a></div>`;return;}
+    grid.innerHTML=ls.map(l=>`<a href="/marketplace" class="card"><div class="card-ph">${l.photos&&l.photos.length?`<img src="${API}${l.photos[0]}" alt="${esc(l.title)}" loading="lazy">`:'◉'}</div><div class="c">${esc(l.category)}</div><div class="t">${esc(l.title)}</div><div class="p">$${Number(l.price).toFixed(0)}</div></a>`).join('');
+  }catch(e){grid.innerHTML=`<div class="empty"><a href="/marketplace" style="color:var(--tc)">Browse the marketplace →</a></div>`;}
 }
 loadRecent();
-</script><script>
-(function(){
-  const slides=document.querySelectorAll('.hero-photo-slide');
-  slides[0].classList.remove('active');
-  let cur=Math.floor(Math.random()*slides.length);
-  slides[cur].classList.add('active');
-  setInterval(()=>{
-    slides[cur].classList.remove('active');
-    cur=(cur+1)%slides.length;
-    slides[cur].classList.add('active');
-  },5500);
-})();
-function toggleNav(){
-  const links=document.getElementById('navLinks');
-  const burger=document.getElementById('navHamburger');
-  if(!links||!burger)return;
-  const open=links.classList.toggle('open');
-  burger.classList.toggle('open',open);
-}
-document.addEventListener('click',function(e){
-  const links=document.getElementById('navLinks');
-  const burger=document.getElementById('navHamburger');
-  if(links&&burger&&links.classList.contains('open')&&!links.contains(e.target)&&!burger.contains(e.target)){
-    links.classList.remove('open');burger.classList.remove('open');
-  }
-});
+(function(){const s=document.querySelectorAll('.slide');let i=0;setInterval(()=>{s[i].classList.remove('on');i=(i+1)%s.length;s[i].classList.add('on');},5500);})();
+function toggleNav(){document.getElementById('navLinks').classList.toggle('open');}
+document.addEventListener('click',e=>{const l=document.getElementById('navLinks'),b=document.getElementById('burger');if(l.classList.contains('open')&&!l.contains(e.target)&&!b.contains(e.target))l.classList.remove('open');});
 </script><script>if("serviceWorker"in navigator){navigator.serviceWorker.register("/sw.js");}</script>
 </body>
 </html>
