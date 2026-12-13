@@ -71,10 +71,10 @@ a{color:inherit}
 .burger span{display:block;width:24px;height:1px;background:#F7F3EA}
 @media(max-width:860px){.nav-in{grid-template-columns:auto 1fr;padding:20px 24px}.nav-l,.nav-r{display:none}.burger{display:flex}.nav.open .nav-l,.nav.open .nav-r{display:flex}.nav.open{background:var(--ink)}.nav.open .nav-in{display:flex;flex-wrap:wrap}.nav.open .nav-l,.nav.open .nav-r{width:100%;flex-direction:column;align-items:flex-start;gap:0}.nav.open .nav-l a,.nav.open .nav-r a{padding:16px 0;border-bottom:1px solid #2c2622;width:100%}.nav-logo{font-size:24px}}
 /* hero */
-.hero{position:relative;background:var(--ink);color:var(--ivory);min-height:100vh;display:flex;align-items:flex-end;overflow:hidden}
-.hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;transform:scaleX(-1)}
+.hero{position:relative;background:radial-gradient(ellipse 80% 70% at 75% 35%,#2B221B 0%,#14110F 62%);color:var(--ivory);min-height:100vh;display:flex;align-items:flex-end;overflow:hidden}
+.hero-bg{position:absolute;inset:0;background-size:cover;background-position:center}
 .hero-bg::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,17,15,.55) 0%,rgba(20,17,15,.25) 40%,rgba(20,17,15,.82) 100%)}
-.arches{position:absolute;right:6%;bottom:0;width:min(38vw,520px);aspect-ratio:200/300;pointer-events:none}
+.arches{display:none;position:absolute;right:6%;bottom:0;width:min(38vw,520px);aspect-ratio:200/300;pointer-events:none}
 .arches svg{width:100%;height:100%;display:block}
 .hero-in{position:relative;z-index:2;width:100%;padding:0 40px 96px}
 .hero-in .wrap{padding:0}
@@ -91,13 +91,13 @@ a{color:inherit}
 .btn.dark{color:var(--ink);border-color:var(--ink)}
 .btn.dark:hover{background:var(--ink);color:var(--ivory)}
 .scroll{position:absolute;z-index:2;left:50%;bottom:28px;transform:translateX(-50%);width:1px;height:46px;background:linear-gradient(var(--brass-l),transparent)}
-@media(max-width:860px){.hero{min-height:92vh}.hero-in{padding:0 24px 64px}.arches{right:-14%;width:78vw;opacity:.55}.scroll{display:none}}
+@media(min-width:1000px){.arches{display:block}}@media(max-width:860px){.hero{min-height:88vh}.hero-in{padding:0 24px 56px}.scroll{display:none}.cta{flex-direction:column;gap:12px}.btn{text-align:center;padding:18px 20px;letter-spacing:.24em}.kick{letter-spacing:.22em;font-size:10px}}
 /* standards strip */
 .strip{background:var(--ink2);color:#CFC4AE;border-top:1px solid #2c2622}
 .strip-in{max-width:1280px;margin:0 auto;padding:24px 40px;display:flex;justify-content:space-between;gap:16px 40px;flex-wrap:wrap}
 .strip span{font-size:10.5px;letter-spacing:.28em;text-transform:uppercase}
 .strip i{display:inline-block;width:5px;height:5px;background:var(--brass-l);transform:rotate(45deg);margin-right:14px;vertical-align:middle}
-@media(max-width:700px){.strip-in{padding:22px 24px}}
+@media(max-width:700px){.strip-in{padding:20px 24px;display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}.strip span{font-size:9.5px;letter-spacing:.18em}.strip i{margin-right:8px}}
 /* sections */
 .sec{padding:130px 0}
 .sec-t{text-align:center;margin-bottom:76px}
@@ -188,13 +188,13 @@ footer{background:var(--ink);color:#CFC4AE;padding:80px 0 56px}
 <body>
 <nav class="nav" id="nav"><div class="nav-in">
   <div class="nav-l"><a class="l" href="/marketplace">Collection</a><a class="l" href="/about">About</a></div>
-  <a href="/" class="nav-logo"><span style="display:inline-flex;align-items:center;gap:9px"><svg width="25" height="32" viewBox="0 0 200 260" aria-hidden="true" style="display:block;flex:none"><clipPath id="hcn"><path d="M0,260V100A100,100 0 0 1 200,100V260Z"/></clipPath><g clip-path="url(#hcn)"><rect width="200" height="260" fill="#F6DDB0"/><circle cx="100" cy="120" r="52" fill="#F0B24A"/><polygon fill="#CF5A2E" points="0,170 40,170 40,146 100,146 100,164 150,164 150,140 200,140 200,260 0,260"/><polygon fill="#14A5A0" points="0,222 56,222 56,196 120,196 120,214 200,214 200,260 0,260"/></g></svg><span>Heirloom<span style="font-family:'Space Mono',monospace;font-weight:400;font-size:.46em;letter-spacing:.3em;color:#C9AC72;margin-left:.7em;vertical-align:middle">TRADES</span></span></span></a>
+  <a href="/" class="nav-logo"><span style="display:inline-flex;align-items:center;gap:9px"><svg width="25" height="32" viewBox="0 0 200 260" aria-hidden="true" style="display:block;flex:none"><clipPath id="hcn"><path d="M0,260V100A100,100 0 0 1 200,100V260Z"/></clipPath><g clip-path="url(#hcn)"><rect width="200" height="260" fill="#2E261F"/><circle cx="100" cy="120" r="52" fill="#C9AC72"/><polygon fill="#8C6F3F" points="0,170 40,170 40,146 100,146 100,164 150,164 150,140 200,140 200,260 0,260"/><polygon fill="#A8864B" points="0,222 56,222 56,196 120,196 120,214 200,214 200,260 0,260"/></g></svg><span>Heirloom<span style="font-family:'Space Mono',monospace;font-weight:400;font-size:.46em;letter-spacing:.3em;color:#C9AC72;margin-left:.7em;vertical-align:middle">TRADES</span></span></span></a>
   <div class="nav-r"><a class="l" href="/sell-your-gear">Consign</a><a class="l" href="/portal">Seller login</a></div>
   <button class="burger" id="burger" aria-label="Menu" onclick="toggleNav()"><span></span><span></span><span></span></button>
 </div></nav>
 
 <header class="hero">
-  <div class="hero-bg" style="background-image:url(/img/hero-1.jpg),url(/img/hero-3.svg)"></div>
+  <div class="hero-bg" style="background-image:url(/img/hero-1.jpg)"></div>
   <div class="arches" aria-hidden="true"><svg viewBox="0 0 200 300" fill="none" stroke="#C9AC72" stroke-width=".7"><path d="M10,300V110A90,90 0 0 1 190,110V300" opacity=".9"/><path d="M30,300V110A70,70 0 0 1 170,110V300" opacity=".55"/><path d="M50,300V110A50,50 0 0 1 150,110V300" opacity=".3"/><circle cx="100" cy="132" r="22" opacity=".6"/></svg></div>
   <div class="hero-in"><div class="wrap">
     <div class="kick sc">Native American art · documented resale</div>
@@ -292,7 +292,7 @@ footer{background:var(--ink);color:#CFC4AE;padding:80px 0 56px}
 </section>
 
 <footer><div class="wrap foot">
-  <div class="foot-logo"><span style="display:inline-flex;align-items:center;gap:9px"><svg width="25" height="32" viewBox="0 0 200 260" aria-hidden="true" style="display:block;flex:none"><clipPath id="hcn"><path d="M0,260V100A100,100 0 0 1 200,100V260Z"/></clipPath><g clip-path="url(#hcn)"><rect width="200" height="260" fill="#F6DDB0"/><circle cx="100" cy="120" r="52" fill="#F0B24A"/><polygon fill="#CF5A2E" points="0,170 40,170 40,146 100,146 100,164 150,164 150,140 200,140 200,260 0,260"/><polygon fill="#14A5A0" points="0,222 56,222 56,196 120,196 120,214 200,214 200,260 0,260"/></g></svg><span>Heirloom<span style="font-family:'Space Mono',monospace;font-weight:400;font-size:.46em;letter-spacing:.3em;color:#C9AC72;margin-left:.7em;vertical-align:middle">TRADES</span></span></span></div>
+  <div class="foot-logo"><span style="display:inline-flex;align-items:center;gap:9px"><svg width="25" height="32" viewBox="0 0 200 260" aria-hidden="true" style="display:block;flex:none"><clipPath id="hcn"><path d="M0,260V100A100,100 0 0 1 200,100V260Z"/></clipPath><g clip-path="url(#hcn)"><rect width="200" height="260" fill="#2E261F"/><circle cx="100" cy="120" r="52" fill="#C9AC72"/><polygon fill="#8C6F3F" points="0,170 40,170 40,146 100,146 100,164 150,164 150,140 200,140 200,260 0,260"/><polygon fill="#A8864B" points="0,222 56,222 56,196 120,196 120,214 200,214 200,260 0,260"/></g></svg><span>Heirloom<span style="font-family:'Space Mono',monospace;font-weight:400;font-size:.46em;letter-spacing:.3em;color:#C9AC72;margin-left:.7em;vertical-align:middle">TRADES</span></span></span></div>
   <div class="foot-links"><a href="/marketplace">Collection</a><a href="/sell-your-gear">Consign</a><a href="/about">About</a><a href="mailto:marketplace@heirloomtrades.com">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
   <div class="copy">© 2026 Heirloom Trades · pieces worth passing on.</div>
 </div></footer>
