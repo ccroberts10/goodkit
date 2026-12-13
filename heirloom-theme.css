@@ -1,0 +1,25 @@
+/* Heirloom theme overrides: loaded last on every inner page */
+:root{--disp:'Italiana','Fraunces',Georgia,serif;--hl-char:#2A2724;--hl-sand:#CDB68B;--hl-ivory:#EDE6D8}
+.nav-logo,.logo{font-family:var(--disp)!important;font-weight:400!important;font-size:22px!important;letter-spacing:.3em!important;text-transform:uppercase!important;color:#EDE6D8!important;text-decoration:none}
+.footer-logo{font-family:var(--disp)!important;font-weight:400!important;font-size:26px!important;letter-spacing:.3em!important;text-transform:uppercase!important;color:#EDE6D8!important}
+nav,.nav{background:#2A2724!important;border-bottom:1px solid rgba(255,255,255,.08)!important}
+.btn{border-radius:2px!important;letter-spacing:.14em!important;text-transform:uppercase!important;font-weight:400!important;font-size:11.5px!important}
+/* dark public pages */
+html.hl-dark{--bg:#2A2724;--bg-card:#211F1C;--bg-subtle:#211F1C;--ink:#EDE6D8;--ink-soft:rgba(237,230,216,.68);--ink-muted:rgba(237,230,216,.4);--yellow:#CDB68B;--yellow-dark:#BFA676;--orange:#CDB68B;--border:rgba(255,255,255,.1);--card:rgba(255,255,255,.04)}
+html.hl-dark,html.hl-dark body{background:#2A2724!important;color:#EDE6D8;font-family:'Fraunces',Georgia,serif!important;font-weight:300}
+html.hl-dark h1,html.hl-dark h2,html.hl-dark .page-hero h1{font-family:var(--disp)!important;font-weight:400!important;text-transform:uppercase;letter-spacing:.04em;line-height:1.05}
+html.hl-dark h3{font-family:var(--disp)!important;font-weight:400!important;letter-spacing:.08em}
+html.hl-dark .btn-primary,html.hl-dark .btn-yellow,html.hl-dark .btn-orange{background:#CDB68B!important;color:#1d1a17!important}
+html.hl-dark .btn-primary:hover,html.hl-dark .btn-yellow:hover,html.hl-dark .btn-orange:hover{background:#EDE6D8!important}
+html.hl-dark .eyebrow,html.hl-dark [class*=eyebrow],html.hl-dark .label{color:#CDB68B!important;font-family:'Fraunces',Georgia,serif!important;letter-spacing:.3em!important}
+html.hl-dark footer{background:#211F1C!important;border-top:1px solid rgba(255,255,255,.08)}
+html.hl-dark .page-hero p,html.hl-dark p,html.hl-dark li{font-family:'Fraunces',Georgia,serif!important;font-weight:300}
+/* light pages (marketplace, seller portal) */
+html.hl-light{--body:"Fraunces",Georgia,serif;--mono:"Fraunces",Georgia,serif;--bg:#E9E3D7;--bg-subtle:#E0D9CB;--bg-warm:#E9E3D7;--ink:#2A2724;--ink-soft:#4D463E;--muted:#7C7367;--border:#D3CABA;--orange:#2A2724;--orange-dark:#3E3935;--brand:var(--disp)}
+html.hl-light,html.hl-light body{background:#E9E3D7!important;color:#2A2724}
+html.hl-light h1,html.hl-light h2{font-family:var(--disp)!important;font-weight:400!important;text-transform:uppercase;letter-spacing:.05em}
+html.hl-light .btn-primary,html.hl-light .btn-orange{background:#2A2724!important;color:#EDE6D8!important}
+html.hl-light .btn-primary:hover,html.hl-light .btn-orange:hover{background:#4a433c!important}
+html.hl-light .btn-outline{border-color:#2A2724!important;color:#2A2724!important}
+html.hl-light nav .btn-primary,html.hl-light .nav .btn-primary{background:#CDB68B!important;color:#1d1a17!important}
+html.hl-light nav .btn-ghost,html.hl-light .nav .btn-ghost{color:#EDE6D8!important}
