@@ -282,7 +282,7 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
 
 <script src="https://js.stripe.com/v3/"></script>
 <script>
-const API = window.location.hostname==='localhost' ? 'http://localhost:3000' : 'https://api.heirloomtrades.com';
+const API = window.location.origin;
 let allListings=[],currentListing=null,stripe=null,cardElement=null;
 
 async function loadListings(){

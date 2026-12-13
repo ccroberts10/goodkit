@@ -475,7 +475,7 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
 <div class="toast" id="toast"></div>
 
 <script>
-const API = window.location.hostname==='localhost' ? 'http://localhost:3000' : 'https://api.heirloomtrades.com';
+const API = window.location.origin;
 const SHIP = {xs:6,sm:10,md:16,lg:45};
 let SESSION=null, SELLER=null, photoFiles=[];
 

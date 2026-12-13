@@ -249,7 +249,7 @@
 </footer>
 
 <script>
-const API = window.location.hostname === 'localhost' ? 'http://localhost:3000' : 'https://api.heirloomtrades.com';
+const API = window.location.origin;
 async function loadStats(){
   try{
     const r=await fetch(`${API}/stats`);

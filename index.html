@@ -437,7 +437,7 @@ footer{background:#1B1613;padding:40px 24px;display:flex;flex-direction:column;a
 </footer>
 
 <script>
-const API = window.location.hostname === 'localhost' ? 'http://localhost:3000' : 'https://api.heirloomtrades.com';
+const API = window.location.origin;
 function heroSearch(e){e.preventDefault();const q=document.getElementById('heroSearchInput').value.trim();window.location.href='/marketplace'+(q?'?q='+encodeURIComponent(q):'');}
 async function loadStats(){
   try{

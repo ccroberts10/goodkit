@@ -1,4 +1,4 @@
-const CACHE = 'goodkit-v1';
+const CACHE = 'heirloom-v2';
 const STATIC = [
   '/',
   '/marketplace',

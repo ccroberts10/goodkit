@@ -391,7 +391,7 @@ nav {
 </div>
 
 <script>
-  const API = 'https://api.heirloomtrades.com';
+  const API = window.location.origin;
   const params = new URLSearchParams(location.search);
   const saleId = params.get('sale');
   const email = params.get('email');
