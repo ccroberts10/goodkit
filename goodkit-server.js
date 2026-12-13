@@ -939,7 +939,7 @@ app.post('/ai/analyze-listing', upload.single('photo'), async (req, res) => {
     fs.unlink(req.file.path, () => {});
 
     const response = await claudeRequest({
-      model: 'claude-opus-4-5',
+      model: 'claude-sonnet-5-5',
       max_tokens: 1024,
       messages: [{
         role: 'user',
