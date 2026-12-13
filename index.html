@@ -141,15 +141,15 @@ body{font-family:'Fraunces',Georgia,'Times New Roman',serif;background:var(--bg)
 .hero{min-height:90vh;background:#1B1613;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(100px + env(safe-area-inset-top,0px)) 24px 64px;position:relative;overflow:hidden;}
 .hero-photo{position:absolute;inset:0;z-index:0;}
 .hero-photo-slide{position:absolute;inset:0;background-size:cover;background-position:center 40%;opacity:0;transition:opacity 1.4s ease-in-out;}
-.hero-photo-slide.active{opacity:0.55;}
+.hero-photo-slide.active{opacity:1;}
 .manifesto-bg{position:absolute;inset:0;background-size:cover;background-position:center 40%;opacity:0.12;z-index:0;}
-.hero-photo::after{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(to bottom, rgba(10,10,10,0.2) 0%, rgba(10,10,10,0.1) 35%, rgba(10,10,10,0.65) 65%, #1B1613 100%);}
+.hero-photo::after{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(to bottom, rgba(10,10,10,0.05) 0%, rgba(10,10,10,0.0) 30%, rgba(20,14,12,0.55) 62%, #1B1613 100%);}
 .hero-bg-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:clamp(140px,25vw,380px);text-transform:uppercase;letter-spacing:-0.04em;line-height:1;color:rgba(255,255,255,0.025);white-space:nowrap;pointer-events:none;user-select:none;}
 .hero-inner{position:relative;z-index:1;max-width:800px;}
 .hero-label{display:inline-block;font-family:'Space Mono',monospace;font-size:10px;font-weight:400;letter-spacing:0.2em;text-transform:uppercase;color:#D9B98A;margin-bottom:28px;}
-.hero h1{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:clamp(52px,11vw,110px);line-height:0.92;color:#F4ECDD;letter-spacing:-0.02em;text-transform:uppercase;margin-bottom:32px;}
+.hero h1{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:900;font-size:clamp(36px,9.4vw,110px);line-height:0.92;text-shadow:0 2px 24px rgba(0,0,0,.35);color:#F4ECDD;letter-spacing:-0.02em;text-transform:uppercase;margin-bottom:32px;}
 .hero h1 em{color:#D9B98A;font-style:normal;}
-.hero-sub{font-size:17px;line-height:1.65;color:rgba(245,245,240,0.6);max-width:460px;margin-bottom:36px;font-weight:700;}
+.hero-sub{font-size:17px;line-height:1.65;color:rgba(245,236,221,0.92);text-shadow:0 1px 12px rgba(0,0,0,.45);max-width:460px;margin-bottom:36px;font-weight:700;}
 .hero-ctas{display:flex;gap:10px;flex-wrap:wrap;}
 .hero-divider{margin-top:72px;padding-top:28px;border-top:1px solid rgba(245,245,240,0.12);display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
 .hero-divider-label{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:rgba(245,245,240,0.35);}
@@ -247,15 +247,9 @@ footer{background:#1B1613;padding:40px 24px;display:flex;flex-direction:column;a
 
 <section class="hero">
   <div class="hero-photo">
-    <div class="hero-photo-slide active"></div>
-    <div class="hero-photo-slide"></div>
-    <div class="hero-photo-slide"></div>
-    <div class="hero-photo-slide"></div>
-    <div class="hero-photo-slide"></div>
-    <div class="hero-photo-slide"></div>
-    <div class="hero-photo-slide"></div>
-    <div class="hero-photo-slide"></div>
-    <div class="hero-photo-slide"></div>
+    <div class="hero-photo-slide active" style="background-image:url(/img/hero-1.jpg),url(/img/hero-1.svg)"></div>
+    <div class="hero-photo-slide" style="background-image:url(/img/hero-2.jpg),url(/img/hero-2.svg)"></div>
+    <div class="hero-photo-slide" style="background-image:url(/img/hero-3.jpg),url(/img/hero-3.svg)"></div>
   </div>
   <div class="hero-bg-text"></div>
   <div class="hero-inner">
