@@ -123,8 +123,10 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const BASE_URL = process.env.BASE_URL || 'https://heirloomtrades.com';
 const resend = new Resend(process.env.RESEND_API_KEY);
-const FROM_EMAIL = 'marketplace@heirloomtrades.com';
-const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || 'ccroberts10@gmail.com';
+const MAIL_DOMAIN = (BASE_URL.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]) || 'heirloomtrades.com';
+const FROM_EMAIL = process.env.FROM_EMAIL || ('marketplace@' + MAIL_DOMAIN);
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || ('hello@' + MAIL_DOMAIN);
+const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || SUPPORT_EMAIL;
 
 const r2 = new S3Client({
   region: 'auto',
@@ -838,26 +840,8 @@ async function generateLabelForSale(sale, listing, opts = {}) {
 }
 
 // ── BRAND AUTO-DETECTION ─────────────────────────────────────────────────────
-const KNOWN_BRANDS = [
-  'Fox','Fox Racing','RockShox','Shimano','SRAM','Trek','Specialized','Giant',
-  'Santa Cruz','Yeti','Pivot','Ibis','Evil','Guerrilla Gravity','Transition',
-  'Cannondale','Scott','Orbea','Norco','Kona','Surly','Salsa','All-City',
-  'Bontrager','Race Face','e*thirteen','Industry Nine','Hope','Chris King',
-  'Cane Creek','DVO','MRP','Manitou','Marzocchi','SR Suntour','X-Fusion',
-  'TRP','Magura','Hayes','Avid','Formula','Galfer','Swissstop',
-  'Maxxis','Continental','Schwalbe','WTB','Teravail','Panaracer',
-  'Ergon','Fizik','Selle Italia','WTB','Brooks','Fabric','Chromag',
-  'ODI','ESI','Renthal','Deity','Spank','Burgtec',
-  'Garmin','Wahoo','Polar','Suunto','Sigma',
-  'Giro','Bell','Fox Helmets','POC','Smith','Leatt','Troy Lee Designs','TLD',
-  'Pearl Izumi','Castelli','Rapha','Voler','Louis Garneau','Craft','Assos',
-  '7iDP','Alpinestars','Fox Apparel','O\'Neal','Fasthouse','100%','Oakley',
-  'Thule','Yakima','Kuat','1UP USA','RockyMounts',
-  'Topeak','Silca','Park Tool','Pedro\'s','Finish Line','Muc-Off',
-  'CamelBak','Osprey','Evoc','Dakine','Chrome','Timbuk2',
-  'Clif','Skratch','Tailwind','GU','Hammer',
-  'Bosch','Shimano Steps','Brose','Specialized Turbo','Fazua',
-];
+// Cycling-era brand list removed: names like "Smith", "Bell" or "Craft" would mislabel art listings.
+const KNOWN_BRANDS = [];
 
 function detectBrand(title, keywords) {
   const text = `${title} ${keywords || ''}`.toLowerCase();
@@ -1029,7 +1013,7 @@ function emailTemplate(title, body) {
 // entityType: 'shop' | 'pro_athlete' | 'consign_athlete' | 'ccx_team'
 async function sendPartnerWelcome({ to, recipientName, entityName, entityType, loginLink, artworkUploadUrl }) {
   const typeLabels = {
-    shop:             { label: 'Bike Shop Partner', fee: '65% of each sale' },
+    shop:             { label: 'Shop Partner', fee: '85% of each sale (90% once you have 20 or more pieces listed)' },
     pro_athlete:      { label: 'Verified Pro Athlete Shop', fee: '85% of each sale' },
     consign_athlete:  { label: 'Pro Consignment Partner', fee: '75% of each sale' },
     ccx_team:         { label: 'CCX Team Partner', fee: '85% seller keeps · 2% to your team fund · 13% Heirloom' },
@@ -1038,7 +1022,7 @@ async function sendPartnerWelcome({ to, recipientName, entityName, entityType, l
 
   await sendEmail(to, `Welcome to Heirloom — ${entityName}`, emailTemplate(`Welcome to the team, ${recipientName}! ◉`, `
     <p style="font-size:15px;color:#1A1A14;line-height:1.8;margin:0 0 20px;">
-      You're now a <strong>${label}</strong> on <strong>Heirloom</strong> — the marketplace built for cyclists, by cyclists.
+      You're now a <strong>${label}</strong> on <strong>Heirloom</strong> — a marketplace for Native American art resale.
     </p>
 
     <div style="background:#E8E0D0;padding:18px 22px;margin-bottom:20px;border-left:4px solid #C8613F;">
@@ -1047,7 +1031,7 @@ async function sendPartnerWelcome({ to, recipientName, entityName, entityType, l
     </div>
 
     <p style="font-size:14px;color:#555;line-height:1.8;margin:0 0 16px;">
-      <strong>What Heirloom is:</strong> A national marketplace for quality used cycling gear — bikes, components, apparel, accessories. We vet sellers, handle payments securely, generate shipping labels, and protect buyers — so the community can buy and sell with real confidence.
+      <strong>What Heirloom is:</strong> A marketplace for pre-owned Native American art — pottery, weavings, jewelry, baskets and more. We review listings, handle payments securely, provide insured shipping labels, and show maker and provenance details as seller-stated. We do not certify authenticity.
     </p>
 
     <p style="font-size:14px;color:#555;line-height:1.8;margin:0 0 16px;">
@@ -1065,7 +1049,7 @@ async function sendPartnerWelcome({ to, recipientName, entityName, entityType, l
         Send us your <strong>logo or badge artwork</strong> — a PNG or SVG works great. We'll display it on your profile page and badge so buyers know exactly who they're buying from. This builds real trust with your community.
       </p>
       <p style="font-size:13px;color:#555;margin:0;">
-        Just reply to this email with your artwork attached, or send it to <a href="mailto:hello@heirloomtrades.com" style="color:#C8613F;">hello@heirloomtrades.com</a> with your team/shop name in the subject line.
+        Just reply to this email with your artwork attached, or send it to <a href="mailto:${SUPPORT_EMAIL}" style="color:#C8613F;">${SUPPORT_EMAIL}</a> with your shop name in the subject line.
       </p>
     </div>
 
@@ -1268,8 +1252,8 @@ app.post('/seller/onboard', async (req, res) => {
       capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
       business_profile: {
         url: BASE_URL,
-        mcc: '5941',
-        product_description: 'Used cycling components, apparel, and gear sold through Heirloom marketplace'
+        mcc: '5971',
+        product_description: 'Pre-owned Native American art, pottery, textiles, and jewelry sold through Heirloom Trades marketplace'
       },
       settings: { payouts: { schedule: { interval: 'manual' } } },
       metadata: { seller_name: name, seller_email: email }
@@ -3029,7 +3013,7 @@ app.post('/sales/:id/flag', async (req, res) => {
 
     // Notify admin
     const listing = db.prepare("SELECT title FROM listings WHERE id=?").get(sale.listing_id);
-    await sendEmail(process.env.NOTIFY_EMAIL || 'ccroberts10@gmail.com',
+    await sendEmail(NOTIFY_EMAIL,
       `[Heirloom] DISPUTE: ${listing?.title || sale.listing_id}`,
       `Sale ID: ${sale.id}\nBuyer: ${sale.buyer_email}\nReason: ${reason}\nAmount: $${(sale.amount/100).toFixed(2)}\nSeller payout HELD.\n\nInsured value: $${((sale.insured_value||0)/100).toFixed(2)}\nTracking: ${sale.tracking_number || 'n/a'}\nDelivered: ${sale.delivered_at || 'not confirmed'}\nSeller's packing photos:\n${(() => { try { return JSON.parse(sale.packing_photos || '[]').map(p => BASE_URL + p).join('\n') || 'none on file'; } catch (e) { return 'none on file'; } })()}\n\nFor damage or loss: get the buyer's photos (damage, box, packing, label), then file the claim from the shipment in Shippo.`
     );
@@ -3837,12 +3821,12 @@ app.get('/shop-legacy/:slug', (req, res) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Used Cycling Gear from ${shop.shop_name} | Heirloom</title>
-  <meta name="description" content="Buy used cycling gear from ${shop.shop_name} on Heirloom — quality consignment bikes and components, verified condition, fast shipping.">
+  <title>${shop.shop_name} | Heirloom Trades</title>
+  <meta name="description" content="Pre-owned Native American art from ${shop.shop_name} on Heirloom Trades. Insured shipping. Maker and provenance details are seller-stated.">
   <link rel="canonical" href="${SITE_URL}/shop/${shop.slug}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Used Cycling Gear from ${shop.shop_name}">
-  <meta property="og:description" content="Buy used cycling gear from ${shop.shop_name} on Heirloom — quality consignment bikes and components, verified condition, fast shipping.">
+  <meta property="og:title" content="${shop.shop_name} on Heirloom Trades">
+  <meta property="og:description" content="Pre-owned Native American art from ${shop.shop_name} on Heirloom Trades. Insured shipping. Maker and provenance details are seller-stated.">
   <meta property="og:url" content="${SITE_URL}/shop/${shop.slug}">
   <meta property="og:site_name" content="Heirloom">
   <script type="application/ld+json">${JSON.stringify({
@@ -3850,7 +3834,7 @@ app.get('/shop-legacy/:slug', (req, res) => {
     '@type': 'LocalBusiness',
     name: shop.shop_name,
     url: `${SITE_URL}/shop/${shop.slug}`,
-    description: `Used cycling gear from ${shop.shop_name}, sold on Heirloom marketplace.`,
+    description: `Pre-owned Native American art from ${shop.shop_name}, sold on Heirloom Trades.`,
     ...(shop.ship_city && shop.ship_state ? { address: { '@type': 'PostalAddress', addressLocality: shop.ship_city, addressRegion: shop.ship_state, addressCountry: 'US' } } : {}),
     sameAs: [`${SITE_URL}/shop/${shop.slug}`]
   })}</script>
@@ -4373,17 +4357,17 @@ async function sendStripeInvite({ entityType, entityId, email, name }) {
 
   // Send onboarding email
   await resend.emails.send({
-    from: 'Heirloom <noreply@heirloomtrades.com>',
+    from: `Heirloom <noreply@${MAIL_DOMAIN}>`,
     to: email,
     subject: 'Set up your Heirloom payouts',
     html: `
       <div style="font-family:sans-serif;max-width:520px;margin:0 auto;">
         <img src="https://heirloomtrades.com/logo.png" alt="Heirloom" style="height:36px;margin-bottom:24px;">
         <h2 style="margin:0 0 12px;">Hi ${name},</h2>
-        <p style="color:#444;line-height:1.6;">You've been set up as a seller on <strong>Heirloom</strong> — the marketplace for cycling gear. To receive direct deposits from your sales, complete your Stripe payout profile:</p>
+        <p style="color:#444;line-height:1.6;">You've been set up as a seller on <strong>Heirloom</strong> — a marketplace for Native American art resale. To receive direct deposits from your sales, complete your Stripe payout profile:</p>
         <a href="${accountLink.url}" style="display:inline-block;margin:20px 0;padding:14px 28px;background:#E85D26;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;">Complete Payout Setup →</a>
         <p style="color:#888;font-size:13px;">This link expires in 24 hours. Once complete, your sales proceeds will deposit directly to your bank account automatically.</p>
-        <p style="color:#888;font-size:13px;">Questions? Reply to this email or reach us at <a href="mailto:hello@heirloomtrades.com">hello@heirloomtrades.com</a></p>
+        <p style="color:#888;font-size:13px;">Questions? Reply to this email or reach us at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>
       </div>`
   });
 
@@ -5062,7 +5046,7 @@ async function runListingLifecycle() {
           <a href="${urlLower}" style="display:block;background:#f0f0f0;color:#333;font-weight:600;padding:12px 20px;border-radius:8px;text-decoration:none;font-size:15px;text-align:center;">Lower the Price</a>
           <a href="${urlSold}"  style="display:block;background:#fff;border:1px solid #ddd;color:#888;font-weight:500;padding:12px 20px;border-radius:8px;text-decoration:none;font-size:15px;text-align:center;">Mark as Sold</a>
         </div>
-        <p style="font-size:12px;color:#aaa;margin:20px 0 0;">Listed at $${price} · ${l.category || 'Cycling gear'}</p>
+        <p style="font-size:12px;color:#aaa;margin:20px 0 0;">Listed at $${price} · ${l.category || 'Native American art'}</p>
       `));
       console.log(`[lifecycle] final warning sent for listing ${l.id}: ${l.title}`);
     }
