@@ -2875,7 +2875,27 @@ app.get('/ccx', (req, res) => {
 
 // GET /admin — admin dashboard page
 app.get('/admin', (req, res) => {
+  if (req.query.key && req.query.key === process.env.ADMIN_KEY) return res.redirect('/admin/home?key=' + encodeURIComponent(req.query.key));
   res.sendFile(path.join(__dirname, 'goodkit-admin.html'));
+});
+
+// Admin home: one page with every review screen and live counts
+app.get('/admin/home', adminAuth, (req, res) => {
+  const n = (sql) => { try { return db.prepare(sql).get().n; } catch (e) { return 0; } };
+  const k = encodeURIComponent(req.query.key);
+  const items = [
+    ['Review listings', '/admin/review-queue', n("SELECT COUNT(*) n FROM listings WHERE status='pending_review'"), 'waiting', 'Approve or reject new listings'],
+    ['Review stories', '/admin/stories', n("SELECT COUNT(*) n FROM art_stories WHERE status='pending'"), 'waiting', 'Share-your-art submissions'],
+    ['Shops and Heirloom Selects', '/admin/shops-review', n("SELECT COUNT(*) n FROM shop_applications WHERE status='pending'"), 'applications', 'Approve shops, create your house shop'],
+    ['Live listings', '/admin/listings', n("SELECT COUNT(*) n FROM listings WHERE status='active'"), 'live', 'All listings'],
+    ['Sales', '/admin/sales', n("SELECT COUNT(*) n FROM sales WHERE status NOT IN ('pending','cancelled')"), 'sales', 'Orders and shipping'],
+    ['Newsletter', '/admin/newsletter', n("SELECT COUNT(*) n FROM newsletter_subscribers"), 'subscribers', 'Signups'],
+    ['Analytics', '/admin/analytics', null, '', 'Traffic and activity'],
+    ['Backups', '/admin/backups', null, '', 'Database backups'],
+    ['Old dashboard', '/admin', null, '', 'Legacy admin page']
+  ];
+  const card = ([t, u, c, l, d]) => `<a href="${u}${u === '/admin' ? '' : '?key=' + k}" style="display:block;text-decoration:none;color:#EDE6D8;background:#3a3631;border:1px solid #CDB68B55;border-radius:10px;padding:18px 20px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:19px">${t}</b>${c === null ? '' : `<span style="color:${c > 0 && /waiting|applications/.test(l) ? '#e08a63' : '#CDB68B'};font-size:22px">${c} <small style="font-size:12px;letter-spacing:.1em;text-transform:uppercase">${l}</small></span>`}</div><div style="color:#b8b0a2;margin-top:6px;font-size:14px">${d}</div></a>`;
+  res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Heirloom Admin</title><body style="margin:0;background:#2A2724;color:#EDE6D8;font-family:Georgia,serif"><div style="max-width:720px;margin:0 auto;padding:28px 16px 60px"><h1 style="font-weight:400;letter-spacing:.04em;margin:0 0 4px">Heirloom Admin</h1><p style="color:#b8b0a2;margin:0 0 22px">Everything in one place. Bookmark this page.</p><div style="display:grid;gap:12px">${items.map(card).join('')}</div></div></body>`);
 });
 
 // CORS preflight for admin endpoints (allows claude.ai artifact to call Railway)
