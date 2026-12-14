@@ -1033,18 +1033,26 @@ async function fireListingAlerts(listing) {
       const priceMatch    = !alert.max_price || listing.price <= alert.max_price;
       const categoryMatch = !alert.category  || alert.category === listing.category;
       const conditionMatch = !alert.condition || alert.condition === listing.condition;
-      if (!priceMatch || !categoryMatch || !conditionMatch) continue;
-      const unsubUrl = `${BASE_URL}/marketplace?unsubscribe=${alert.unsubscribe_token}`;
-      await sendEmail(alert.email, `New listing: ${listing.title}`, emailTemplate('New Listing Alert',
-        `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 16px;">A new item matching your alert just dropped on Heirloom.</p>
+      // Free-text "looking for" match: every word must appear in the title, category, description or keywords
+      let keywordMatch = true;
+      if (alert.keywords) {
+        const hay = [listing.title, listing.category, listing.description, listing.keywords].filter(Boolean).join(' ').toLowerCase();
+        keywordMatch = String(alert.keywords).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 1).every(w => hay.includes(w));
+      }
+      if (!priceMatch || !categoryMatch || !conditionMatch || !keywordMatch) continue;
+      const unsubUrl = `${BASE_URL}/alerts/unsubscribe?token=${alert.unsubscribe_token}`;
+      const listingUrl = `${BASE_URL}/listing/${listing.id}-${slugify(listing.title)}`;
+      await sendEmail(alert.email, `Now available: ${listing.title}`, emailTemplate('A piece you wanted is here',
+        `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 16px;">${alert.keywords ? `You asked us to watch for <strong>${escH(alert.keywords)}</strong>. ` : ''}A matching piece was just listed on Heirloom Trades.</p>
          <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;">
            <p style="font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin:0 0 4px;">${listing.category}</p>
            <p style="font-size:20px;font-weight:700;color:#1A1A14;margin:0 0 4px;">${listing.title}</p>
            <p style="font-size:13px;color:#888;margin:0 0 12px;">${listing.condition}</p>
            <p style="font-size:28px;font-weight:900;color:#C8613F;margin:0;">$${(listing.price/100).toFixed(0)}</p>
          </div>
-         <a href="${BASE_URL}/shop" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">View Listing →</a>
-         <p style="font-size:11px;color:#aaa;margin:20px 0 0;"><a href="${unsubUrl}" style="color:#aaa;">Unsubscribe</a></p>`
+         <a href="${listingUrl}" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">View this piece →</a>
+         <p style="font-size:12px;color:#888;line-height:1.6;margin:18px 0 0;">Maker, tribe and age details are seller-stated unless marked verified.</p>
+         <p style="font-size:11px;color:#aaa;margin:14px 0 0;"><a href="${unsubUrl}" style="color:#aaa;">Stop these alerts</a></p>`
       ));
     }
   } catch(err) { console.error('Alert fire error:', err.message); }
@@ -1940,23 +1948,26 @@ app.post('/listings/:id/view', (req, res) => {
 app.post('/alerts/subscribe', async (req, res) => {
   try {
     const { email, category, maxPrice, condition } = req.body;
-    if (!email) return res.status(400).json({ error: 'Email required' });
+    const keywords = String(req.body.keywords || '').trim().slice(0, 120) || null;
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email).trim())) return res.status(400).json({ error: 'A valid email is required' });
     const emailClean = email.toLowerCase().trim();
-    const existing = db.prepare("SELECT id FROM listing_alerts WHERE email=? AND (category IS ? OR (category IS NULL AND ? IS NULL)) AND active=1").get(emailClean, category || null, category || null);
+    const existing = db.prepare("SELECT id FROM listing_alerts WHERE email=? AND (category IS ? OR (category IS NULL AND ? IS NULL)) AND (keywords IS ? OR (keywords IS NULL AND ? IS NULL)) AND active=1").get(emailClean, category || null, category || null, keywords, keywords);
     if (existing) return res.json({ success: true, message: 'Alert already set up.' });
+    if (db.prepare("SELECT COUNT(*) AS n FROM listing_alerts WHERE email=? AND active=1").get(emailClean).n >= 10) return res.status(400).json({ error: 'You have reached the limit of 10 alerts.' });
     const id = uuidv4(), unsubscribeToken = uuidv4();
-    db.prepare("INSERT INTO listing_alerts (id,email,category,max_price,condition,unsubscribe_token) VALUES (?,?,?,?,?,?)").run(id, emailClean, category || null, maxPrice ? Math.round(parseFloat(maxPrice) * 100) : null, condition || null, unsubscribeToken);
-    await sendEmail(email, 'Heirloom Alert Set Up', emailTemplate('Alert Confirmed ✓',
-      `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 16px;">You're all set! We'll notify you when matching gear drops.</p>
+    db.prepare("INSERT INTO listing_alerts (id,email,category,max_price,condition,keywords,unsubscribe_token) VALUES (?,?,?,?,?,?,?)").run(id, emailClean, category || null, maxPrice ? Math.round(parseFloat(maxPrice) * 100) : null, condition || null, keywords, unsubscribeToken);
+    await sendEmail(email, 'Your Heirloom alert is set', emailTemplate('Alert confirmed',
+      `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 16px;">You're all set. We'll email you as soon as a matching piece is listed.</p>
        <div style="background:#E8E0D0;padding:14px 18px;margin-bottom:20px;">
-         <p style="font-size:14px;color:#1A1A14;margin:0 0 4px;"><strong>Category:</strong> ${category || 'All'}</p>
+         ${keywords ? `<p style="font-size:14px;color:#1A1A14;margin:0 0 4px;"><strong>Looking for:</strong> ${escH(keywords)}</p>` : ''}
+         <p style="font-size:14px;color:#1A1A14;margin:0 0 4px;"><strong>Category:</strong> ${escH(category || 'All')}</p>
          ${maxPrice ? `<p style="font-size:14px;color:#1A1A14;margin:0 0 4px;"><strong>Max price:</strong> $${maxPrice}</p>` : ''}
          ${condition ? `<p style="font-size:14px;color:#1A1A14;margin:0;"><strong>Condition:</strong> ${condition}</p>` : ''}
        </div>
-       <a href="${BASE_URL}/shop" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Browse Heirloom →</a>
-       <p style="font-size:11px;color:#aaa;margin:20px 0 0;"><a href="${BASE_URL}/shop?unsubscribe=${unsubscribeToken}" style="color:#aaa;">Unsubscribe</a></p>`
+       <a href="${BASE_URL}/marketplace" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Browse Heirloom →</a>
+       <p style="font-size:11px;color:#aaa;margin:20px 0 0;"><a href="${BASE_URL}/alerts/unsubscribe?token=${unsubscribeToken}" style="color:#aaa;">Stop these alerts</a></p>`
     ));
-    res.json({ success: true, message: "Alert set! We'll email you when matching gear is listed." });
+    res.json({ success: true, message: "Alert set. We'll email you when a matching piece is listed." });
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -1965,7 +1976,8 @@ app.get('/alerts/unsubscribe', (req, res) => {
     const { token } = req.query;
     if (!token) return res.status(400).json({ error: 'Token required' });
     db.prepare("UPDATE listing_alerts SET active=0 WHERE unsubscribe_token=?").run(token);
-    res.json({ success: true, message: 'Unsubscribed successfully.' });
+    res.setHeader('Content-Type', 'text/html');
+    res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Unsubscribed</title><body style="margin:0;background:#2A2724;color:#EDE6D8;font-family:Georgia,serif;text-align:center;padding:80px 24px"><h1 style="font-weight:400;letter-spacing:.05em">You're unsubscribed</h1><p>You won't get these alerts anymore.</p><p><a href="/marketplace" style="color:#CDB68B">Back to the collection</a></p></body>`);
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -3605,6 +3617,7 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: `${SITE_URL}/blog`, priority: '0.8', changefreq: 'weekly' },
       { loc: `${SITE_URL}/shops`, priority: '0.7', changefreq: 'weekly' },
       { loc: `${SITE_URL}/for-shops`, priority: '0.7', changefreq: 'monthly' },
+      { loc: `${SITE_URL}/wanted`, priority: '0.6', changefreq: 'monthly' },
       ...db.prepare("SELECT slug FROM shop_accounts WHERE COALESCE(status,'active')='active'").all().map(s => ({ loc: `${SITE_URL}/shop/${s.slug}`, priority: '0.7', changefreq: 'daily' })),
       ...BLOG_POSTS.map(p => ({ loc: `${SITE_URL}/blog/${p.slug}`, lastmod: p.date, priority: '0.7', changefreq: 'monthly' })),
       ...CATEGORY_GROUPS.map(g => ({
@@ -3899,6 +3912,65 @@ db.exec(`
 const escH = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const slugifyShop = s => String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50);
 const applyHits = new Map();
+try { db.exec(`ALTER TABLE listing_alerts ADD COLUMN keywords TEXT DEFAULT NULL`); } catch (e) {}
+try { db.exec(`ALTER TABLE shop_accounts ADD COLUMN founding_shop INTEGER DEFAULT 0`); } catch (e) {}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    source TEXT,
+    active INTEGER DEFAULT 1,
+    unsubscribe_token TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+`);
+const FOUNDING_SHOP_CAP = 10;
+const nlHits = new Map();
+
+// Newsletter signup
+app.post('/api/newsletter', async (req, res) => {
+  const ip = req.ip || 'x'; const now = Date.now();
+  const hits = (nlHits.get(ip) || []).filter(t => now - t < 3600000);
+  if (hits.length >= 10) return res.status(429).json({ error: 'Too many requests. Try again later.' });
+  hits.push(now); nlHits.set(ip, hits);
+  const b = req.body || {};
+  if (b.company_site) return res.json({ ok: true }); // honeypot
+  const email = String(b.email || '').trim().toLowerCase().slice(0, 200);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Please enter a valid email.' });
+  const existing = db.prepare('SELECT id, active, unsubscribe_token FROM newsletter_subscribers WHERE email=?').get(email);
+  let token;
+  if (existing) {
+    token = existing.unsubscribe_token;
+    if (existing.active) return res.json({ ok: true, message: "You're already subscribed." });
+    db.prepare('UPDATE newsletter_subscribers SET active=1 WHERE id=?').run(existing.id);
+  } else {
+    token = uuidv4();
+    db.prepare('INSERT INTO newsletter_subscribers (id, email, source, unsubscribe_token) VALUES (?,?,?,?)').run(uuidv4(), email, String(b.source || '').slice(0, 60), token);
+  }
+  await sendEmail(email, 'Welcome to the Heirloom Journal', emailTemplate('Welcome',
+    `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 16px;">Thanks for subscribing. You'll get new arrivals and new guides on Native American art, and nothing else.</p>
+     <a href="${BASE_URL}/blog" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Read the Journal →</a>
+     <p style="font-size:11px;color:#aaa;margin:20px 0 0;"><a href="${BASE_URL}/newsletter/unsubscribe?token=${token}" style="color:#aaa;">Unsubscribe</a></p>`));
+  res.json({ ok: true, message: "You're subscribed. Check your email." });
+});
+app.get('/newsletter/unsubscribe', (req, res) => {
+  const token = String(req.query.token || '');
+  if (token) db.prepare('UPDATE newsletter_subscribers SET active=0 WHERE unsubscribe_token=?').run(token);
+  res.setHeader('Content-Type', 'text/html');
+  res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Unsubscribed</title><body style="margin:0;background:#2A2724;color:#EDE6D8;font-family:Georgia,serif;text-align:center;padding:80px 24px"><h1 style="font-weight:400;letter-spacing:.05em">You're unsubscribed</h1><p>You won't get the newsletter anymore.</p><p><a href="/" style="color:#CDB68B">Back to Heirloom</a></p></body>`);
+});
+// Admin: subscriber list (add &format=csv for a CSV export)
+app.get('/admin/newsletter', (req, res) => {
+  const key = req.headers['x-admin-key'] || req.query.key;
+  if (key !== process.env.ADMIN_KEY) return res.status(401).json({ error: 'Unauthorized' });
+  const rows = db.prepare('SELECT email, source, active, created_at FROM newsletter_subscribers ORDER BY created_at DESC').all();
+  if (req.query.format === 'csv') {
+    res.setHeader('Content-Type', 'text/csv');
+    return res.send('email,source,active,created_at\n' + rows.map(r => [r.email, r.source || '', r.active, r.created_at].join(',')).join('\n'));
+  }
+  res.json({ total: rows.length, active: rows.filter(r => r.active).length, subscribers: rows });
+});
+app.get('/wanted', (req, res) => res.sendFile(path.join(__dirname, 'wanted.html')));
 
 // Public: apply to open a storefront
 app.post('/api/shop-apply', (req, res) => {
@@ -3944,9 +4016,18 @@ app.post('/admin/shop-applications/:id/approve', async (req, res) => {
   db.prepare(`INSERT INTO seller_sessions (id, token, email, created_at, used, account_type, shop_slug) VALUES (?, ?, ?, datetime('now'), 1, 'shop', ?)`)
     .run(uuidv4(), sessionToken, a.contact_email, slug);
   db.prepare("UPDATE shop_applications SET status='approved' WHERE id=?").run(a.id);
+  // Founding Shop: first 10 approved shops can lock 90/10 for life and get a badge
+  let founding = false;
+  if (req.body && req.body.founding) {
+    const n = db.prepare("SELECT COUNT(*) AS n FROM shop_accounts WHERE founding_shop=1").get().n;
+    if (n < FOUNDING_SHOP_CAP) {
+      db.prepare("UPDATE shop_accounts SET founding_shop=1, seller_tier='founding' WHERE id=?").run(shopId);
+      founding = true;
+    }
+  }
   const loginLink = `${SITE_URL}/sell?token=${sessionToken}`;
   try { await sendPartnerWelcome({ to: a.contact_email, recipientName: a.contact_name, entityName: a.shop_name, entityType: 'shop', loginLink }); } catch (e) { console.error('[shop approve] email failed:', e.message); }
-  res.json({ ok: true, shop_id: shopId, slug, storefront: `${SITE_URL}/shop/${slug}`, profile_editor: `${SITE_URL}/shop-profile?token=${sessionToken}`, login_link: loginLink });
+  res.json({ ok: true, founding, shop_id: shopId, slug, storefront: `${SITE_URL}/shop/${slug}`, profile_editor: `${SITE_URL}/shop-profile?token=${sessionToken}`, login_link: loginLink });
 });
 
 // Shop self-service profile (token = the shop's seller session token)
@@ -4011,8 +4092,8 @@ app.post('/admin/shops/:id/import', (req, res) => {
 
 // Public directory of active shops
 app.get('/shops', (req, res) => {
-  const shops = db.prepare("SELECT slug, shop_name, tagline, ship_city, ship_state, reviewed FROM shop_accounts WHERE COALESCE(status,'active')='active' ORDER BY reviewed DESC, shop_name").all();
-  const items = shops.map(s => `<a class="card" href="/shop/${escH(s.slug)}"><div class="k">${s.reviewed ? 'Heirloom reviewed' : 'Shop'}${s.ship_city ? ' · ' + escH(s.ship_city) + (s.ship_state ? ', ' + escH(s.ship_state) : '') : ''}</div><div class="t">${escH(s.shop_name)}</div><div class="d">${escH(s.tagline || 'Native American art on Heirloom Trades.')}</div></a>`).join('');
+  const shops = db.prepare("SELECT slug, shop_name, tagline, ship_city, ship_state, reviewed, founding_shop FROM shop_accounts WHERE COALESCE(status,'active')='active' ORDER BY founding_shop DESC, reviewed DESC, shop_name").all();
+  const items = shops.map(s => `<a class="card" href="/shop/${escH(s.slug)}"><div class="k">${s.founding_shop ? 'Founding shop' : (s.reviewed ? 'Heirloom reviewed' : 'Shop')}${s.ship_city ? ' · ' + escH(s.ship_city) + (s.ship_state ? ', ' + escH(s.ship_state) : '') : ''}</div><div class="t">${escH(s.shop_name)}</div><div class="d">${escH(s.tagline || 'Native American art on Heirloom Trades.')}</div></a>`).join('');
   res.setHeader('Content-Type', 'text/html');
   res.send(shopShell({
     title: 'Galleries, Dealers and Trading Posts | Heirloom Trades',
@@ -4064,7 +4145,7 @@ app.get('/shop/:slug', (req, res, next) => {
   res.send(shopShell({
     title: `${shop.shop_name}${place ? ' | ' + place : ''} | Native American Art | Heirloom Trades`,
     desc: desc.slice(0, 300), url, ld, image: shop.banner_url || shop.logo_url || undefined,
-    body: `<div class="wide"><div class="sh-top">${shop.reviewed ? '<div class="badge2">Heirloom reviewed shop</div>' : ''}<div class="eyebrow">${escH(place || 'Shop on Heirloom Trades')}</div><h1>${escH(shop.shop_name)}</h1>${shop.tagline ? `<p class="dek">${escH(shop.tagline)}</p>` : ''}${shop.bio ? `<p class="bio">${escH(shop.bio).replace(/\n/g, '<br>')}</p>` : ''}${shop.website ? `<p class="meta"><a href="${escH(shop.website)}" rel="noopener nofollow" target="_blank">${escH(shop.website.replace(/^https?:\/\//, ''))}</a></p>` : ''}</div>
+    body: `<div class="wide"><div class="sh-top">${shop.founding_shop ? '<div class="badge2">Founding shop</div> ' : ''}${shop.reviewed ? '<div class="badge2">Heirloom reviewed shop</div>' : ''}<div class="eyebrow">${escH(place || 'Shop on Heirloom Trades')}</div><h1>${escH(shop.shop_name)}</h1>${shop.tagline ? `<p class="dek">${escH(shop.tagline)}</p>` : ''}${shop.bio ? `<p class="bio">${escH(shop.bio).replace(/\n/g, '<br>')}</p>` : ''}${shop.website ? `<p class="meta"><a href="${escH(shop.website)}" rel="noopener nofollow" target="_blank">${escH(shop.website.replace(/^https?:\/\//, ''))}</a></p>` : ''}</div>
 ${cards ? `<div class="pgrid">${cards}</div>` : '<p class="dek" style="padding-bottom:48px">No pieces listed yet. Check back soon.</p>'}
 <p class="pnote">Maker, tribe and age details are seller-stated unless marked verified. Heirloom does not certify authenticity. <a href="/blog/buying-native-american-art-legally">How the Indian Arts and Crafts Act protects buyers</a>.</p></div>`
   }));

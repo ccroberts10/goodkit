@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Looking for a Specific Piece? Get an Alert | Heirloom Trades</title>
+<meta name="description" content="Tell us what you are looking for in Native American art, such as a Two Grey Hills rug or an Acoma jar, and we will email you when a matching piece is listed.">
+<link rel="canonical" href="https://heirloomtrades.com/wanted">
+<meta name="theme-color" content="#2A2724">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Heirloom Trades"><meta property="og:title" content="Looking for a specific piece?"><meta property="og:description" content="Get an email when a matching piece is listed."><meta property="og:url" content="https://heirloomtrades.com/wanted"><meta property="og:image" content="https://heirloomtrades.com/og-image.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Italiana&display=swap">
+<link rel="stylesheet" href="/blog/blog.css">
+<style>
+form{display:grid;gap:16px;margin-top:8px}
+label{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--sand);display:block;margin-bottom:6px}
+input,select{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--tx);font:inherit;font-size:17px;padding:13px 14px;border-radius:0}
+input:focus,select:focus{outline:none;border-color:var(--sand)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+button.btn{cursor:pointer;font-family:inherit;margin:0}
+#msg{font-size:16px;margin-top:8px}
+.hp{position:absolute;left:-9999px;opacity:0}
+</style>
+</head>
+<body>
+<header class="bn"><a class="lg" href="/" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a><nav aria-label="Main"><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a></nav></header>
+<main><div class="wrap">
+<div class="ahead"><div class="eyebrow">Piece alerts</div><h1>Looking for something specific?</h1><p class="dek">Tell us what you want. When a matching piece is listed, we email you the same day.</p></div>
+<article class="art">
+<form id="f" novalidate>
+<div class="hp"><label>Leave blank</label><input name="company_site" tabindex="-1" autocomplete="off"></div>
+<div><label for="keywords">What are you looking for?</label><input id="keywords" maxlength="120" placeholder="Two Grey Hills rug, Acoma jar, squash blossom necklace"></div>
+<div class="row">
+<div><label for="category">Category (optional)</label><select id="category"><option value="">Any</option><option>Pottery</option><option>Jewelry</option><option>Weavings</option><option>Baskets</option><option>Carvings</option><option>Beadwork</option><option>Paintings &amp; prints</option></select></div>
+<div><label for="maxPrice">Max price in dollars (optional)</label><input id="maxPrice" inputmode="numeric" placeholder="1500"></div>
+</div>
+<div><label for="email">Your email</label><input id="email" type="email" autocomplete="email" required></div>
+<div><button class="btn fill" type="submit">Alert me</button><div id="msg" role="status"></div></div>
+</form>
+<div class="note">We only use your email for these alerts. Every email has a link to stop them. Matches are based on the words in a listing, so wording matters: try the style or place name as well as the type of piece.</div>
+<p>Not sure what to ask for? Start with <a href="/blog/types-of-native-american-art">the main types of Native American art</a>.</p>
+</article></div></main>
+<footer class="bf"><img src="/logo-monogram.svg" alt="Heirloom Trades"><div class="l"><a href="/">Home</a><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div><small>&copy; 2026 Heirloom Trades</small></footer>
+<script>
+document.getElementById('f').addEventListener('submit',async function(e){
+  e.preventDefault();
+  var m=document.getElementById('msg');
+  var d={email:document.getElementById('email').value.trim(),keywords:document.getElementById('keywords').value.trim(),category:document.getElementById('category').value||null,maxPrice:document.getElementById('maxPrice').value.replace(/[^0-9.]/g,'')||null};
+  if(e.target.company_site.value)return;
+  if(!d.keywords&&!d.category){m.style.color='#E0A18A';m.textContent='Add what you are looking for, or choose a category.';return;}
+  m.style.color='';m.textContent='Saving...';
+  try{
+    var r=await fetch('/alerts/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+    var j=await r.json();
+    if(r.ok){e.target.reset();m.textContent=j.message||'Alert set.';}
+    else{m.style.color='#E0A18A';m.textContent=j.error||'Something went wrong.';}
+  }catch(err){m.style.color='#E0A18A';m.textContent='Could not save. Please try again.';}
+});
+</script>
+</body>
+</html>
