@@ -87,9 +87,10 @@ fieldset{border:1px solid var(--line);padding:14px;display:grid;gap:14px;margin:
 <h2 id="edt">Add a piece</h2>
 <form id="ef" novalidate style="display:grid;gap:14px">
 <fieldset><legend>The piece</legend>
+<div><label for="photos">Add photos</label><input id="photos" name="photos" type="file" accept="image/*" multiple><div class="hint">Front, back, base or signature, and any damage. Up to 8 per piece.</div><div class="ph" id="ephotos"></div></div>
+<div><button type="button" class="btn sm fill" id="aif">Fill in from my photos</button><div class="hint" id="aifh">Add photos first, then tap this. AI suggests a title, category, materials and a description. It never identifies makers or confirms authenticity, and it only fills blank boxes.</div></div>
 <div><label for="title">Title</label><input id="title" name="title" maxlength="140" required></div>
 <div class="row"><div><label for="category">Category</label><select id="category" name="category"><option value="">Select</option><option>Acoma Pottery</option><option>Hopi Pottery</option><option>Santa Clara Pottery</option><option>San Ildefonso Pottery</option><option>Zuni Pottery</option><option>Micaceous Pottery</option><option>Storytellers</option><option>Other Pueblo Pottery</option><option>Navajo Pottery</option><option>Bracelets &amp; Cuffs</option><option>Rings</option><option>Necklaces</option><option>Earrings</option><option>Zuni Inlay &amp; Needlepoint</option><option>Heishi &amp; Beadwork Jewelry</option><option>Concho Belts &amp; Buckles</option><option>Navajo Rugs</option><option>Navajo Weavings</option><option>Blankets &amp; Textiles</option><option>Baskets</option><option>Katsina Carvings</option><option>Fetishes &amp; Carvings</option><option>Paintings</option><option>Prints &amp; Drawings</option><option>Beadwork</option><option>Other</option></select></div><div><label for="condition">Condition</label><select id="condition" name="condition"><option value="">Select</option><option>Excellent</option><option>Good</option><option>Fair</option></select></div></div>
-<div><label for="photos">Add photos</label><input id="photos" name="photos" type="file" accept="image/*" multiple><div class="hint">Front, back, base or signature, and any damage. Up to 8 per piece.</div><div class="ph" id="ephotos"></div></div>
 </fieldset>
 <fieldset><legend>What you know</legend>
 <div class="row"><div><label for="maker_name">Maker</label><input id="maker_name" name="maker_name" maxlength="120"></div><div><label for="tribe_affiliation">Tribe or pueblo</label><input id="tribe_affiliation" name="tribe_affiliation" maxlength="120"></div></div>
@@ -202,6 +203,17 @@ async function saveItem(){var f=$('ef');if(!$('title').value.trim()){throw new E
   var id=editing?editing.id:r.id;await load(true);editing=S.items.filter(function(i){return i.id===id})[0];removed=[];$('photos').value='';drawPhotos();$('edt').textContent='Edit piece';$('edel').style.display='';return editing}
 $('ef').onsubmit=async function(e){e.preventDefault();say('em','Saving...');$('es').disabled=true;try{await saveItem();$('ed').style.display='none'}catch(x){say('em',x.message,1)}$('es').disabled=false};
 $('edel').onclick=async function(){if(!editing||!confirm('Delete this piece?'))return;try{await api('DELETE','/api/collector/items/'+editing.id);$('ed').style.display='none';await load(true)}catch(x){say('em',x.message,1)}};
+$('aif').onclick=async function(){var fl=$('photos').files;if(!fl.length){$('aifh').textContent='Add at least one photo first.';return}
+  $('aif').disabled=true;$('aifh').textContent='Looking at your photos. This takes about 10 seconds...';
+  try{var fd=new FormData();for(var k=0;k<fl.length&&k<4;k++){var sm=await shrink(fl[k]);fd.append('photos',sm,sm.name||('p'+k+'.jpg'))}
+    var r=await api('POST','/api/collector/analyze',fd,true);
+    var put=function(id,v){var el=$(id);if(el&&v&&!el.value.trim())el.value=v};
+    put('title',r.title);put('materials',r.materials);put('design',r.design);
+    if(r.category&&!$('category').value)$('category').value=r.category;
+    var d=r.description||'';if(r.marks)d+=(d?' ':'')+'Marks that appear to read: '+r.marks+'.';if(r.condition_note)d+=(d?' ':'')+r.condition_note;
+    put('description',d);
+    $('aifh').innerHTML='Filled the blank boxes from '+r.used_photos+' photo'+(r.used_photos>1?'s':'')+'. Check everything, then add what you know (maker, tribe, year).'+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'')}
+  catch(x){$('aifh').textContent='Could not read the photos: '+x.message}$('aif').disabled=false};
 $('ai').onclick=async function(){var f=$('ef');if($('description').value.trim()&&!confirm('Replace the current description with an AI draft?'))return;
   $('aih').textContent='Saving, then drafting. This takes a few seconds...';$('ai').disabled=true;
   try{var it=await saveItem();var r=await api('POST','/api/collector/describe',{title:$('title').value,category:$('category').value,maker_name:$('maker_name').value,tribe_affiliation:$('tribe_affiliation').value,year_made:$('year_made').value,materials:$('materials').value,dimensions:$('dimensions').value,condition:$('condition').value,provenance:$('provenance').value,photos:it.photos});

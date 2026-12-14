@@ -4598,6 +4598,57 @@ Rules: Do not say a piece is authentic, genuine, handmade by a named artist, or 
   } catch (err) { console.error('describe error', err.message); res.status(502).json({ error: 'Could not draft a description. Please try again.' }); }
 });
 
+const analyzeUpload = (req, res, next) => upload.array('photos', 4)(req, res, err => err ? res.status(400).json({ error: err.message }) : next());
+const COL_CATS = ['Acoma Pottery','Hopi Pottery','Santa Clara Pottery','San Ildefonso Pottery','Zuni Pottery','Micaceous Pottery','Storytellers','Other Pueblo Pottery','Navajo Pottery','Bracelets & Cuffs','Rings','Necklaces','Earrings','Zuni Inlay & Needlepoint','Heishi & Beadwork Jewelry','Concho Belts & Buckles','Navajo Rugs','Navajo Weavings','Blankets & Textiles','Baskets','Katsina Carvings','Fetishes & Carvings','Paintings','Prints & Drawings','Beadwork','Other'];
+app.post('/api/collector/analyze', requireCollector, analyzeUpload, async (req, res) => {
+  const files = req.files || [];
+  const cleanup = () => files.forEach(f => fs.unlink(f.path, () => {}));
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) { cleanup(); return res.status(503).json({ error: 'AI help is not available right now.' }); }
+    const day = new Date().toISOString().slice(0, 10) + req.collector;
+    const n = (describeCounts.get(day) || 0) + 1;
+    if (n > 25) { cleanup(); return res.status(429).json({ error: 'Daily AI limit reached. Try again tomorrow.' }); }
+    describeCounts.set(day, n);
+    const images = [];
+    for (const f of files) {
+      try {
+        if (f.size > 4.5 * 1024 * 1024) continue;
+        const mt = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' }[path.extname(f.path).toLowerCase()];
+        if (!mt) continue;
+        images.push({ type: 'image', source: { type: 'base64', media_type: mt, data: fs.readFileSync(f.path).toString('base64') } });
+      } catch (e) {}
+    }
+    cleanup();
+    if (!images.length) return res.status(400).json({ error: 'Add at least one photo first.' });
+    const prompt = `You are helping a private collector record a Native American art piece from photos.
+
+Write JSON only, with these keys:
+"title": a short plain title of what is visible (for example "Painted pottery jar with geometric bands"). No maker or tribe names.
+"category": exactly one of: ${COL_CATS.join(' | ')}. Use "Other" if unsure.
+"materials": what the piece appears to be made of, hedged ("appears to be silver with turquoise"). Empty string if unclear.
+"design": one short phrase on the visible design, color and form.
+"marks": text or symbols you can see stamped, signed or written on the piece, transcribed literally and described as "appears to read". Empty string if none visible. Never identify who the mark belongs to.
+"condition_note": one short sentence on visible wear, chips, cracks or repairs. Empty string if not visible.
+"description": 2 to 3 plain sentences on what is visible. Do not state a maker, tribe, age or origin.
+"questions": up to 3 short things the owner could check or photograph to document it better.
+
+Rules: Never say a piece is authentic, genuine, handmade by a named artist, or valuable. Do not give prices. Do not guess a maker, tribe, date or provenance. If photos are unclear, say what cannot be determined. No hype words. Return valid JSON and nothing else.`;
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 900, messages: [{ role: 'user', content: [...images, { type: 'text', text: prompt }] }] })
+    });
+    const data = await r.json();
+    if (!r.ok) console.error('analyze API error', r.status, JSON.stringify(data).slice(0, 300));
+    const txt = (data.content || []).filter(x => x.type === 'text').map(x => x.text).join('') || '';
+    const m = txt.match(/\{[\s\S]*\}/);
+    if (!m) return res.status(502).json({ error: 'Could not read the photos. Please try again.' });
+    const j = JSON.parse(m[0]);
+    const prohibited = screenProhibited(j.title, j.description, j.materials);
+    if (prohibited) return res.status(422).json({ error: 'This piece cannot be recorded here. ' + prohibited });
+    res.json({ success: true, title: cclip(j.title, 140), category: COL_CATS.includes(j.category) ? j.category : '', materials: cclip(j.materials, 300), design: cclip(j.design, 200), marks: cclip(j.marks, 200), condition_note: cclip(j.condition_note, 200), description: cclip(j.description, 1000), questions: Array.isArray(j.questions) ? j.questions.slice(0, 3).map(q => cclip(q, 160)) : [], used_photos: images.length });
+  } catch (err) { cleanup(); console.error('analyze error', err.message); res.status(502).json({ error: 'Could not read the photos. Please try again.' }); }
+});
+
 // Public pages
 function colOwnerName(email) { const c = db.prepare('SELECT display_name FROM collectors WHERE email=?').get(email); return (c && c.display_name) || 'A collector'; }
 const COMMENT_CSS = `<style>.cm{max-width:46em;margin:40px 0}.cm h2{font-family:var(--disp);font-weight:400;font-size:28px;margin-bottom:14px}.cm-i{border-top:1px solid var(--line);padding:14px 0;font-family:system-ui,sans-serif;font-size:15px;line-height:1.6}.cm-i b{color:var(--sand)}.cm-i small{color:var(--mut);margin-left:8px}.cm-i button{background:none;border:0;color:var(--mut);cursor:pointer;margin-left:10px;font-size:12px}.cm textarea{width:100%;min-height:90px;background:var(--bg2);border:1px solid var(--line);color:var(--tx);font:inherit;font-size:16px;padding:12px;border-radius:0}.cm .btn{cursor:pointer;margin-top:10px}#cm-msg{font-size:14px;margin-top:8px}</style>`;
