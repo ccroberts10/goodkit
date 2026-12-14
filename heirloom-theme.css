@@ -24,4 +24,21 @@ html.hl-light .btn-outline{border-color:#2A2724!important;color:#2A2724!importan
 html.hl-light nav .btn-primary,html.hl-light .nav .btn-primary{background:#CDB68B!important;color:#1d1a17!important}
 html.hl-light nav .btn-ghost,html.hl-light .nav .btn-ghost{color:#EDE6D8!important}
 
+/* shared header and footer on the dark inner pages */
+.pg-nav{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:14px clamp(20px,3.4vw,48px)!important}
+.pg-nav .nav-logo img,.pg-nav .logo img{display:block;height:clamp(46px,4.4vw,62px);width:auto;margin-left:-6%}
+.pg-nav .nav-links{display:flex;align-items:center;gap:clamp(22px,2.8vw,40px)!important}
+.pg-nav .nav-links a{font-family:'Fraunces',Georgia,serif!important;font-size:11px!important;letter-spacing:.3em!important;text-transform:uppercase!important;font-weight:400!important;color:#EDE6D8!important;background:none!important;border:0!important;border-bottom:1px solid transparent!important;border-radius:0!important;padding:4px 0!important;text-decoration:none;transition:.25s}
+.pg-nav .nav-links a:hover{color:#CDB68B!important;border-bottom-color:#CDB68B!important}
+@media(max-width:860px){.pg-nav .nav-links{background:#2A2724!important}.pg-nav .nav-links a{padding:16px 0!important;border-bottom:1px solid rgba(255,255,255,.08)!important}.pg-nav .nav-hamburger span{background:#EDE6D8!important;height:1px!important}}
+.pg-foot{background:#211F1C!important;border-top:1px solid rgba(255,255,255,.08);padding:clamp(44px,5vw,72px) clamp(20px,3.4vw,48px) 36px!important;text-align:left!important;display:flex;flex-direction:column;gap:28px}
+.pg-foot-mono{width:clamp(80px,8vw,110px);height:auto;margin-left:-8px}
+.pg-foot{align-items:center;text-align:center!important}
+.pg-foot-mono{margin-left:0!important}
+.pg-foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:14px clamp(22px,2.8vw,40px)}
+@media(max-width:700px){.pg-nav{flex-wrap:wrap!important}.pg-nav:not(:has(.nav-hamburger)) .nav-links{width:100%;flex-wrap:wrap;gap:8px 20px!important;padding-top:6px}}
+.pg-foot-links a{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#EDE6D8;text-decoration:none;transition:.25s}
+.pg-foot-links a:hover{color:#CDB68B}
+.pg-foot-copy{font-size:13px;color:rgba(237,230,216,.55)}
+
 @media(max-width:480px){.nav-logo,.logo{font-size:17px!important;letter-spacing:.18em!important}nav .btn,.nav .btn{padding:8px 12px!important;font-size:10.5px!important}}

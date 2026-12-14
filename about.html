@@ -65,12 +65,13 @@ footer{background:#1B1613;padding:40px 24px;display:flex;flex-direction:column;a
 .dot{display:inline-block;width:.2em;height:.15em;margin-left:.06em;border-radius:50%;background:#2AA6A1;font-size:0;vertical-align:baseline}</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Italiana&display=swap"><link rel="stylesheet" href="/heirloom-theme.css"></head>
 <body>
-<nav class="nav">
-  <a href="/" class="nav-logo">Heirloom</a>
+<nav class="nav pg-nav">
+  <a href="/" class="nav-logo" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a>
   <div class="nav-links" id="navLinks">
-    <a href="/marketplace" class="btn btn-ghost btn-sm">Shop</a>
-    <a href="/about" class="btn btn-ghost btn-sm">About</a>
-    <a href="/sell-your-gear" class="btn btn-primary btn-sm">Sell a Piece</a>
+    <a href="/marketplace">Collection</a>
+    <a href="/about">Our story</a>
+    <a href="/sell-your-gear">Consign</a>
+    <a href="/portal">Seller login</a>
   </div>
   <button class="nav-hamburger" id="navHamburger" aria-label="Menu" onclick="toggleNav()">
     <span></span><span></span><span></span>
@@ -117,17 +118,12 @@ footer{background:#1B1613;padding:40px 24px;display:flex;flex-direction:column;a
     </div>
   </div>
 </div>
-<footer>
-  <div class="footer-logo">Heirloom</div>
-  <div class="footer-links">
-    <a href="/marketplace">Shop</a>
-    <a href="/sell-your-gear">Sell</a>
-    <a href="/about">About</a>
-    <a href="mailto:marketplace@heirloomtrades.com">Contact</a>
-    <a href="/privacy">Privacy</a>
-    <a href="/terms">Terms</a>
+<footer class="pg-foot">
+  <img class="pg-foot-mono" src="/logo-monogram.svg" alt="Heirloom Trades">
+  <div class="pg-foot-links">
+    <a href="/">Home</a><a href="/marketplace">Collection</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a><a href="/portal">Seller login</a><a href="mailto:marketplace@heirloomtrades.com">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
   </div>
-  <div class="footer-copy">© 2026 Heirloom Trades · pieces worth passing on.</div>
+  <div class="pg-foot-copy">© 2026 Heirloom Trades · pieces worth passing on.</div>
 </footer>
 <script>
 function toggleNav(){
