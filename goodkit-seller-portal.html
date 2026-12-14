@@ -422,6 +422,51 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
           <textarea class="form-textarea" id="newProvenance" placeholder="Where did this piece come from? Who bought it, where, and when? Mention any receipt, certificate, gallery tag, or family history you can document." style="min-height:90px;" required></textarea>
           <div style="font-size:11px;color:var(--ink-soft);margin-top:4px;">Every listing is reviewed by hand before it goes live. Maker details show as seller-stated until verified.</div>
         </div>
+        <div class="form-group" style="border:1px solid var(--border);border-radius:8px;padding:14px 14px 4px;background:var(--surface);">
+          <div class="form-label" style="margin-bottom:4px;">Heirloom Record</div>
+          <div style="font-size:12px;color:var(--ink-soft);margin-bottom:12px;">These details appear on the public listing, labeled seller-stated. The more you can document, the more buyers trust the piece.</div>
+          <div class="form-group">
+            <label class="form-label">How do you know who made it?</label>
+            <select class="form-input" id="newBasis">
+              <option value="">Select</option>
+              <option value="signed">Signed or hallmarked by the maker</option>
+              <option value="paperwork">Paperwork names the maker (receipt, certificate, catalog)</option>
+              <option value="bought_from_maker">Bought directly from the maker</option>
+              <option value="dealer">Dealer or gallery attribution</option>
+              <option value="family">Family history only</option>
+              <option value="unknown">Maker unknown</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Where is the signature or mark? <span style="font-weight:400;color:var(--ink-soft);font-size:12px;">optional</span></label>
+            <input class="form-input" type="text" id="newSignature" placeholder="e.g. signed on the base, hallmark inside the band" maxlength="120">
+          </div>
+          <div class="form-group">
+            <label class="form-label">How was it made? <span style="font-weight:400;color:var(--ink-soft);font-size:12px;">as you know it</span></label>
+            <input class="form-input" type="text" id="newMethod" placeholder="e.g. hand-coiled, handspun wool, cast silver. Write Unknown if unsure" maxlength="120">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Paperwork you have</label>
+            <select class="form-input" id="newPaper">
+              <option value="">Select</option>
+              <option value="none">None</option>
+              <option value="receipt">Receipt or invoice</option>
+              <option value="appraisal">Appraisal</option>
+              <option value="tag_catalog">Gallery tag or catalog</option>
+              <option value="certificate">Certificate or letter</option>
+              <option value="multiple">More than one of these</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Repairs or restoration</label>
+            <select class="form-input" id="newRepairs">
+              <option value="">Select</option>
+              <option value="none">None that I know of</option>
+              <option value="yes">Yes, described below</option>
+            </select>
+            <input class="form-input" type="text" id="newRepairNote" placeholder="If yes, describe: what, where, and by whom if known" maxlength="200" style="margin-top:8px;">
+          </div>
+        </div>
         <div class="form-group">
           <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;cursor:pointer;">
             <input type="checkbox" id="newIaca" required style="margin-top:3px;flex:none;">
@@ -1385,6 +1430,12 @@ async function submitListing(e){
     fd.append('materials',document.getElementById('newMaterials').value.trim());
     fd.append('dimensions',document.getElementById('newDimensions').value.trim());
     fd.append('provenance',document.getElementById('newProvenance').value.trim());
+    fd.append('rec_basis',document.getElementById('newBasis').value);
+    fd.append('rec_signature',document.getElementById('newSignature').value.trim());
+    fd.append('rec_method',document.getElementById('newMethod').value.trim());
+    fd.append('rec_paperwork',document.getElementById('newPaper').value);
+    fd.append('rec_repairs',document.getElementById('newRepairs').value);
+    fd.append('rec_repair_note',document.getElementById('newRepairNote').value.trim());
     fd.append('iaca_attested',document.getElementById('newIaca').checked?'1':'0');
     fd.append('allows_pickup', document.getElementById('allowsPickup').checked ? '1' : '0');
     fd.append('weight_tier',document.getElementById('newWeight').value);

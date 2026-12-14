@@ -384,6 +384,24 @@ function insuredNote(l){
   return `Insured for $${Number(l.insured_value||l.price).toFixed(2)}${l.signature_required?' · signature required on delivery':''}`;
 }
 
+function recEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function recordBlock(l){
+  var r={};try{r=JSON.parse(l.record||'{}')||{};}catch(e){}
+  var BASIS={signed:'Signed or hallmarked by the maker',paperwork:'Paperwork names the maker',bought_from_maker:'Bought directly from the maker',dealer:'Dealer or gallery attribution',family:'Family history only',unknown:'Maker unknown'};
+  var PAPER={none:'None',receipt:'Receipt or invoice',appraisal:'Appraisal',tag_catalog:'Gallery tag or catalog',certificate:'Certificate or letter',multiple:'More than one document'};
+  var rows=[];function add(k,v){if(v)rows.push([k,v]);}
+  add('Maker',l.maker_name);add('Tribe or pueblo',l.tribe_affiliation);add('How the maker is known',BASIS[r.basis]);
+  add('Signature or mark',r.signature);add('Year made',l.year_made);add('How it was made',r.method);
+  add('Materials',l.materials);add('Dimensions',l.dimensions);
+  add('Repairs or restoration',r.repairs==='none'?'None that the seller knows of':(r.repairs==='yes'?(r.repair_note||'Yes'):''));
+  add('Paperwork',PAPER[r.paperwork]);add('Provenance',l.provenance);
+  if(!rows.length)return '';
+  var ver=l.maker_status==='verified';
+  return '<div style="margin-top:14px"><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Heirloom Record</div>'
+   +'<div style="border:1px solid var(--border);padding:2px 12px">'
+   +rows.map(function(x){return '<div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;line-height:1.5"><b style="flex:0 0 38%;font-weight:600">'+recEsc(x[0])+'</b><span style="min-width:0;overflow-wrap:anywhere">'+recEsc(x[1])+'</span></div>';}).join('')
+   +'</div><div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5">'+(ver?'Maker details reviewed by Heirloom against the documentation provided. ':'Seller-stated. ')+'Heirloom does not certify authenticity.</div></div>';
+}
 async function openListing(id){
   try{
     // Save scroll and filter state before opening modal
@@ -441,6 +459,7 @@ function renderModal(l){
     </div>
     <div class="tab-panel active" id="tab-desc">
       <p class="modal-desc">${l.description||'No description provided.'}</p>
+      ${recordBlock(l)}
       <div class="split-box" style="margin-top:12px;">
         <div class="split-label">What you pay</div>
         <div class="split-row"><span>Item</span><span>$${Number(l.price).toFixed(2)}</span></div>

@@ -641,7 +641,58 @@ try {
   `ALTER TABLE listings ADD COLUMN iaca_attested_at TEXT`,
   `ALTER TABLE listings ADD COLUMN review_notes TEXT`,
   `ALTER TABLE listings ADD COLUMN reviewed_at TEXT`,
+  `ALTER TABLE listings ADD COLUMN record TEXT`,
 ].forEach(sql => { try { db.exec(sql); } catch (e) { /* column already exists */ } });
+
+// ── HEIRLOOM RECORD ──────────────────────────────────────────────────────────
+// Structured, seller-stated documentation shown publicly on every listing.
+// Always labeled seller-stated; maker_status='verified' (set by a reviewer) adds a verified mark.
+const REC_BASIS = {
+  signed: 'Signed or hallmarked by the maker',
+  paperwork: 'Paperwork names the maker',
+  bought_from_maker: 'Bought directly from the maker',
+  dealer: 'Dealer or gallery attribution',
+  family: 'Family history only',
+  unknown: 'Maker unknown'
+};
+const REC_PAPER = { none: 'None', receipt: 'Receipt or invoice', appraisal: 'Appraisal', tag_catalog: 'Gallery tag or catalog', certificate: 'Certificate or letter', multiple: 'More than one document' };
+function buildRecord(b) {
+  const clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  return {
+    basis: REC_BASIS[b.rec_basis] ? b.rec_basis : '',
+    signature: clip(b.rec_signature, 120),
+    method: clip(b.rec_method, 120),
+    paperwork: REC_PAPER[b.rec_paperwork] ? b.rec_paperwork : '',
+    repairs: ['none', 'yes'].includes(b.rec_repairs) ? b.rec_repairs : '',
+    repair_note: clip(b.rec_repair_note, 200)
+  };
+}
+function recordRows(l) {
+  let r = {}; try { r = JSON.parse(l.record || '{}') || {}; } catch (e) {}
+  const rows = [];
+  const add = (k, v) => { if (v) rows.push([k, v]); };
+  add('Maker', l.maker_name);
+  add('Tribe or pueblo', l.tribe_affiliation);
+  add('How the maker is known', REC_BASIS[r.basis]);
+  add('Signature or mark', r.signature);
+  add('Year made', l.year_made);
+  add('How it was made', r.method);
+  add('Materials', l.materials);
+  add('Dimensions', l.dimensions);
+  add('Condition', l.condition);
+  add('Repairs or restoration', r.repairs === 'none' ? 'None that the seller knows of' : (r.repairs === 'yes' ? (r.repair_note || 'Yes') : ''));
+  add('Paperwork', REC_PAPER[r.paperwork]);
+  add('Provenance', l.provenance);
+  return rows;
+}
+function recordHtml(l) {
+  const rows = recordRows(l);
+  if (!rows.length) return '';
+  const verified = l.maker_status === 'verified';
+  return `<div class="section-label" style="margin-top:28px">Heirloom Record</div>
+    <div style="border:1px solid rgba(255,255,255,.12);padding:4px 16px;margin-bottom:8px">${rows.map(([k, v]) => `<div style="display:flex;gap:14px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px;line-height:1.6;font-family:system-ui,sans-serif"><b style="flex:0 0 38%;font-weight:600;color:#CDB68B">${escH(k)}</b><span style="color:#ddd;min-width:0;overflow-wrap:anywhere">${escH(v)}</span></div>`).join('')}</div>
+    <div style="font-size:12px;color:#8f8878;line-height:1.6;font-family:system-ui,sans-serif">${verified ? 'Maker details reviewed by Heirloom against the documentation provided. ' : 'Seller-stated. '}Heirloom does not certify authenticity. <a href="${SITE_URL}/blog/buying-native-american-art-legally" style="color:#CDB68B">How the law protects buyers</a>.</div>`;
+}
 
 // Items that cannot be listed. Matched against the seller's own text.
 const PROHIBITED_PATTERNS = [
@@ -1796,7 +1847,13 @@ app.post('/listings', upload.array('photos', 8), async (req, res) => {
     const attested = iaca_attested === '1' || iaca_attested === 'true' || iaca_attested === true || iaca_attested === 'on';
     if (!attested) return res.status(400).json({ error: 'You must confirm the Indian Arts and Crafts Act attestation before listing.' });
     if (!provenance || provenance.trim().length < 10) return res.status(400).json({ error: 'Please describe where this piece came from (provenance). If the maker is unknown, say so and explain how you acquired it.' });
-    const blocked = screenProhibited(title, description, provenance, materials, keywords);
+    const record = buildRecord(req.body);
+    const makerGiven = maker_name && !/^\s*(unknown|n\/a|none|\?)?\s*$/i.test(maker_name);
+    if (makerGiven && !record.basis) return res.status(400).json({ error: 'Please tell us how you know who made it (the Heirloom Record section).' });
+    if (!record.paperwork) return res.status(400).json({ error: 'Please select the paperwork you have, or None (Heirloom Record section).' });
+    if (!record.repairs) return res.status(400).json({ error: 'Please tell us about any repairs or restoration (Heirloom Record section).' });
+    if (record.repairs === 'yes' && !record.repair_note) return res.status(400).json({ error: 'Please describe the repair or restoration.' });
+    const blocked = screenProhibited(title, description, provenance, materials, keywords, record.method, record.repair_note, record.signature);
     if (blocked) return res.status(400).json({ error: blocked });
     // Fall back to session-stored stripe_account_id if client didn't send one
     const sellerSession = db.prepare("SELECT * FROM seller_sessions WHERE email=? AND used=1 AND stripe_account_id IS NOT NULL AND stripe_account_id != '' ORDER BY created_at DESC LIMIT 1").get(seller_email);
@@ -1832,15 +1889,15 @@ app.post('/listings', upload.array('photos', 8), async (req, res) => {
     let finalDescription = (description || '').trim();
     if (finalDescription.length < 20 && process.env.ANTHROPIC_API_KEY) {
       try {
-        const seoPrompt = `Generate a 2-3 sentence SEO-optimized product description for this used cycling gear listing. Be specific, factual, and include relevant search terms naturally.
+        const seoPrompt = `Write a 2-3 sentence factual description for a resale listing of Native American art. Include search terms naturally.
 
 Item: ${title.trim()}
-Category: ${category || 'cycling gear'}
+Category: ${category || 'Native American art'}
 Condition: ${condition || 'Good'}
-Price: $${(priceInCents/100).toFixed(2)}
+Materials (seller-stated): ${materials || 'not stated'}
 Keywords: ${keywords || ''}
 
-Write the description as if you are describing the item to a buyer. Include: what the item is, condition details, compatibility notes if relevant, and why it's a good buy. Do NOT use hype words. Return only the description text, no quotes, no labels.`;
+Rules: describe only what the title, condition and seller-stated details above say. Do NOT state or imply who made it, which tribe or pueblo it comes from, its age, or that it is authentic, genuine or handmade, unless it appears in the details above, and then attribute it with "the seller states". No hype words. Return only the description text, no quotes, no labels.`;
 
         const seoResp = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
@@ -1861,6 +1918,7 @@ Write the description as if you are describing the item to a buyer. Include: wha
       .run(id, seller_name.trim(), seller_email.trim(), stripeId, title.trim(), category || 'Other', size || '', finalDescription, condition || 'Good', priceInCents, shippingCents, weightOz, JSON.stringify(photos), keywords || '', validCcxCode, validDeliveryType, allowsPickup, validCommunityId, detectedBrand);
     db.prepare(`UPDATE listings SET maker_name=?, tribe_affiliation=?, maker_status='unverified', year_made=?, provenance=?, materials=?, dimensions=?, iaca_attested=1, iaca_attested_at=datetime('now') WHERE id=?`)
       .run((maker_name || '').trim() || null, (tribe_affiliation || '').trim() || null, (year_made || '').trim() || null, provenance.trim(), (materials || '').trim() || null, (dimensions || '').trim() || null, id);
+    db.prepare('UPDATE listings SET record=? WHERE id=?').run(JSON.stringify(record), id);
     const claimFlags = flagClaims(title, finalDescription, provenance);
     if (claimFlags.length) db.prepare("UPDATE listings SET review_notes=? WHERE id=?").run(`Auto-flag: seller used unverifiable claim words: ${claimFlags.join(', ')}`, id);
     // Goes live only after a person approves it (see /admin/review-queue). No buyer alerts until then.
@@ -3433,6 +3491,7 @@ app.get('/listing/:idslug', (req, res) => {
         <span class="badge">${listing.condition} condition</span>
       </div>
       ${listing.description ? `<div class="section-label">Description</div><div class="desc-text">${listing.description.replace(/\n/g,'<br>')}</div>` : ''}
+      ${recordHtml(listing)}
       <div class="seller-row">
         <div class="seller-avatar">🧑</div>
         <div class="seller-name">Sold by <strong>${listing.seller_name}</strong></div>
@@ -4394,6 +4453,7 @@ app.get('/admin/review-queue', adminAuth, (req, res) => {
       <p><b>Maker (seller-stated):</b> ${esc(l.maker_name || 'unknown')} · <b>Tribe/Pueblo:</b> ${esc(l.tribe_affiliation || '-')} · <b>Year:</b> ${esc(l.year_made || '-')}</p>
       <p><b>Materials:</b> ${esc(l.materials || '-')} · <b>Size:</b> ${esc(l.dimensions || '-')}</p>
       <p><b>Provenance:</b> ${esc(l.provenance)}</p>
+      <p><b>Heirloom Record (seller-stated):</b> ${esc(recordRows(l).filter(([k]) => ['How the maker is known','Signature or mark','How it was made','Repairs or restoration','Paperwork'].includes(k)).map(([k, v]) => k + ': ' + v).join(' · ') || 'none given')}</p>
       <p><b>Description:</b> ${esc(l.description)}</p>
       ${l.review_notes ? `<p style="color:#a9472b"><b>${esc(l.review_notes)}</b></p>` : ''}
       <p><b>Seller:</b> ${esc(l.seller_name)} &lt;${esc(l.seller_email)}&gt;</p>
