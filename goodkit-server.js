@@ -2896,6 +2896,7 @@ app.get('/admin/home', adminAuth, (req, res) => {
     ['Review listings', '/admin/review-queue', n("SELECT COUNT(*) n FROM listings WHERE status='pending_review'"), 'waiting', 'Approve or reject new listings'],
     ['Review stories', '/admin/stories', n("SELECT COUNT(*) n FROM art_stories WHERE status='pending'"), 'waiting', 'Share-your-art submissions'],
     ['Shops and Heirloom Selects', '/admin/shops-review', n("SELECT COUNT(*) n FROM shop_applications WHERE status='pending'"), 'applications', 'Approve shops, create your house shop'],
+    ['Collection inquiries', '/admin/leads', n("SELECT COUNT(*) n FROM consign_leads WHERE status='new'"), 'waiting', 'People who want help selling'],
     ['Live listings', '/admin/listings', n("SELECT COUNT(*) n FROM listings WHERE status='active'"), 'live', 'All listings'],
     ['Sales', '/admin/sales', n("SELECT COUNT(*) n FROM sales WHERE status NOT IN ('pending','cancelled')"), 'sales', 'Orders and shipping'],
     ['Newsletter', '/admin/newsletter', n("SELECT COUNT(*) n FROM newsletter_subscribers"), 'subscribers', 'Signups'],
@@ -4271,6 +4272,34 @@ db.exec(`CREATE TABLE IF NOT EXISTS art_stories (
   created_at TEXT DEFAULT (datetime('now')), approved_at TEXT)`);
 const shareLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 6, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many submissions. Please try again later.' } });
 app.get('/share-art', (req, res) => res.sendFile(path.join(__dirname, 'share-art.html')));
+// ── COLLECTION INQUIRIES (have a collection you want us to help sell?) ───────
+db.exec(`CREATE TABLE IF NOT EXISTS consign_leads (
+  id TEXT PRIMARY KEY, name TEXT, email TEXT, phone TEXT, location TEXT, pieces TEXT, details TEXT,
+  status TEXT DEFAULT 'new', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)`);
+const leadLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many messages. Please try again later.' } });
+app.post('/api/collection-inquiry', leadLimiter, express.json({ limit: '50kb' }), async (req, res) => {
+  try {
+    const b = req.body || {};
+    if (b.company_site) return res.json({ success: true });
+    const c = (v, n) => String(v || '').trim().slice(0, n);
+    const name = c(b.name, 120), email = c(b.email, 200).toLowerCase(), phone = c(b.phone, 40),
+      location = c(b.location, 120), pieces = c(b.pieces, 80), details = c(b.details, 3000);
+    if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Please enter your name and a valid email.' });
+    if (details.length < 15) return res.status(400).json({ error: 'Tell us a little about what you have.' });
+    const id = uuidv4();
+    db.prepare('INSERT INTO consign_leads (id,name,email,phone,location,pieces,details) VALUES (?,?,?,?,?,?,?)').run(id, name, email, phone, location, pieces, details);
+    await sendEmail(NOTIFY_EMAIL, `[Heirloom] Collection inquiry from ${name}`,
+      `Name: ${name}\nEmail: ${email}\nPhone: ${phone || '-'}\nLocation: ${location || '-'}\nHow many pieces: ${pieces || '-'}\n\n${details}\n\nAll inquiries: ${BASE_URL}/admin/leads?key=ADMIN_KEY`);
+    await sendEmail(email, 'We got your message | Heirloom Trades', emailTemplate('Thanks, we got it',
+      `<p>Hi ${escH(name)},</p><p>Thank you for reaching out about your collection. A person will read your message and reply within one or two business days. Photos help: you can reply to this email with a few.</p><p>We never assert that a piece is authentic. We help you list it with what you know about it, and the buyer sees that it is seller-stated.</p><p>Heirloom Trades</p>`));
+    res.json({ success: true });
+  } catch (e) { console.error('collection-inquiry', e.message); res.status(500).json({ error: 'Something went wrong. Please email us instead.' }); }
+});
+app.get('/admin/leads', adminAuth, (req, res) => {
+  const rows = db.prepare('SELECT * FROM consign_leads ORDER BY created_at DESC LIMIT 200').all();
+  res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Collection inquiries</title><body style="font-family:Georgia,serif;background:#F4EBDB;margin:0;padding:20px;max-width:760px;margin:auto"><h2>Collection inquiries (${rows.length})</h2>${rows.map(r => `<section style="border:1px solid #ccb;border-radius:10px;padding:14px;margin:12px 0;background:#fffbf2"><b>${escH(r.name)}</b> &middot; <a href="mailto:${escH(r.email)}">${escH(r.email)}</a> ${r.phone ? '&middot; ' + escH(r.phone) : ''}<br><small>${escH(r.location || '')} &middot; ${escH(r.pieces || '')} &middot; ${escH(r.created_at)}</small><p style="white-space:pre-wrap">${escH(r.details)}</p></section>`).join('') || '<p>None yet.</p>'}</body>`);
+});
+
 app.post('/api/share-art', shareLimiter, (req, res, next) => upload.array('photos', 6)(req, res, err => err ? res.status(400).json({ error: err.message }) : next()), (req, res) => {
   const cleanup = () => (req.files || []).forEach(f => fs.unlink(f.path, () => {}));
   const fail = (code, msg) => { cleanup(); return res.status(code).json({ error: msg }); };
