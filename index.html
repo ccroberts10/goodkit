@@ -157,6 +157,10 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 .hero-wrap .big{font-size:clamp(40px,6vw,104px);padding:0 0 22px}
 @media(max-width:860px){.big{font-size:clamp(40px,11vw,64px);padding-bottom:20px}.hero-cta .btn{padding:17px 24px}}
 .logo{font-size:clamp(24px,2.6vw,36px)}
+.hero-img .slide{position:absolute;inset:0;background-size:cover;background-position:center 45%;opacity:0;transition:opacity 1.8s ease-in-out}
+.hero-img .slide.on{opacity:1}
+.hero-img::before{z-index:1}
+@media(prefers-reduced-motion:reduce){.hero-img .slide{transition:none}}
 </style>
 </head>
 <body>
@@ -177,6 +181,10 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 </section>
 
 <section class="ph hero-img" style="background-image:url(/img/hero-1.jpg)">
+  <div class="slide on" style="background-image:url(/img/hero-1.jpg)"></div>
+  <div class="slide" data-src="/img/hero-2.jpg"></div>
+  <div class="slide" data-src="/img/hero-3.jpg"></div>
+  <div class="slide" data-src="/img/band-1.jpg"></div>
   <svg viewBox="0 0 100 140" fill="none" stroke="#2A2724" stroke-width=".8"><path d="M4,140V50A46,46 0 0 1 96,50V140"/><path d="M18,140V50A32,32 0 0 1 82,50V140" opacity=".6"/><circle cx="50" cy="62" r="9" opacity=".7"/></svg>
 </section>
 </div>
@@ -274,5 +282,6 @@ async function loadRecent(){
 loadRecent();
 document.addEventListener('click',e=>{const l=document.getElementById('links'),b=document.getElementById('burger');if(l.classList.contains('open')&&!l.contains(e.target)&&!b.contains(e.target))l.classList.remove('open');});
 </script><script>if("serviceWorker"in navigator){navigator.serviceWorker.register("/sw.js");}</script>
+<script>(function(){var sl=document.querySelectorAll('.hero-img .slide');if(sl.length<2)return;var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;if(reduce)return;sl.forEach(function(el){var u=el.getAttribute('data-src');if(u){var im=new Image();im.onload=function(){el.style.backgroundImage="url("+u+")"};im.src=u}});var i=0;setInterval(function(){sl[i].classList.remove('on');i=(i+1)%sl.length;sl[i].classList.add('on')},6500)})();</script>
 </body>
 </html>
