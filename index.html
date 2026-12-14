@@ -164,6 +164,14 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 .hero-img::before{z-index:1}
 @media(prefers-reduced-motion:reduce){.hero-img .slide{transition:none}}
 .stmt+.sec{padding-top:0}
+.tile .ph{filter:saturate(.9) brightness(.95)}
+.more-cats{margin-top:clamp(20px,2.4vw,32px);text-align:center}
+.more-cats a{font-size:11px;letter-spacing:.3em;text-transform:uppercase;border-bottom:1px solid var(--sand);padding-bottom:4px}
+.std{gap:clamp(24px,3vw,48px)}
+footer{margin-top:0;border-top:1px solid var(--line);padding-top:clamp(40px,5vw,72px);padding-bottom:36px}
+.cons{margin-top:clamp(36px,5vw,72px)}
+.cons-in{padding-top:clamp(48px,6vw,96px);padding-bottom:clamp(48px,6vw,96px)}
+.f-top{margin-bottom:clamp(32px,4vw,56px)}
 @media(min-width:700px){.stmt{padding-top:clamp(28px,3vw,44px);padding-bottom:clamp(28px,3vw,44px);border-bottom:1px solid var(--line);margin-bottom:clamp(36px,4vw,60px)}.stmt h2{font-size:clamp(28px,3.4vw,50px);text-align:right}.stmt h2 i{display:inline;font-size:1em;margin:0 .25em 0 0}.stmt h2 br{display:none}.stmt+.sec{padding-top:0}.orn{width:clamp(30px,3.4vw,48px)}}
 </style>
 </head>
@@ -211,7 +219,7 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
   <div class="more-cats"><a href="/gear/paintings">Paintings &amp; prints</a></div>
 </section>
 
-<section class="px sec">
+<section class="px sec" id="recentSec" style="display:none">
   <div class="sec-h"><h3>Newly acquired</h3><a href="/marketplace">Browse</a></div>
   <div class="grid" id="recentGrid"><div class="empty">Loading…</div></div>
 </section>
@@ -238,20 +246,9 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
     <div class="r"><span>Heirloom fee, 15%</span><span>− $30.00</span></div>
     <div class="r"><span>Payment processing</span><span>Included</span></div>
     <div class="r tot"><span>To you</span><span>$170.00</span></div>
-    <small>Prepaid shipping is paid by the buyer at checkout.</small>
+    <small>Prepaid shipping is paid by the buyer at checkout. Heirloom is for the second life of a piece; to acquire new work, go directly to living artists.</small>
   </div>
 </div></section>
-
-<section class="px sec">
-  <div class="sec-h"><h3>Prepaid shipping</h3></div>
-  <div class="ship">
-    <div><span class="tn">XS</span><div class="tr">Up to 1 lb</div><div class="tp">$6</div></div>
-    <div><span class="tn">S</span><div class="tr">1 to 5 lb</div><div class="tp">$10</div></div>
-    <div><span class="tn">M</span><div class="tr">5 to 20 lb</div><div class="tp">$16</div></div>
-    <div><span class="tn">L</span><div class="tr">Over 20 lb</div><div class="tp">$45</div></div>
-  </div>
-  <p class="note">Choose a tier when you consign. The label arrives the moment the piece sells, and the buyer covers it at checkout. Heirloom is for the second life of a piece; to acquire new work, go directly to living artists.</p>
-</section>
 
 <footer class="px">
   <div class="f-top">
@@ -260,15 +257,8 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
     <div><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
   </div>
   <div class="f-bot"><img class="f-mono-img" src="/logo-monogram.svg" alt="Heirloom Trades">
-    <div class="f-orn" aria-hidden="true">
-      <svg viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4,140V50A46,46 0 0 1 96,50V140"/><path d="M26,140V50A24,24 0 0 1 74,50V140" opacity=".5"/></svg>
-      <svg viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4,140V50A46,46 0 0 1 96,50V140"/><path d="M26,140V50A24,24 0 0 1 74,50V140" opacity=".5"/></svg>
-      <svg viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4,140V50A46,46 0 0 1 96,50V140"/><path d="M26,140V50A24,24 0 0 1 74,50V140" opacity=".5"/></svg>
-      <svg viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4,140V50A46,46 0 0 1 96,50V140"/><path d="M26,140V50A24,24 0 0 1 74,50V140" opacity=".5"/></svg>
-      <svg viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4,140V50A46,46 0 0 1 96,50V140"/><path d="M26,140V50A24,24 0 0 1 74,50V140" opacity=".5"/></svg>
-    </div>
+    <div class="copy" style="margin:0 0 0 auto;align-self:flex-end">© 2026 Heirloom Trades · pieces worth passing on.</div>
   </div>
-  <div class="copy">© 2026 Heirloom Trades · pieces worth passing on.</div>
 </footer>
 
 <script>
@@ -279,9 +269,10 @@ async function loadRecent(){
   try{
     const data=await (await fetch(`${API}/listings?limit=4`)).json();
     const ls=(data.listings||[]).slice(0,4);
-    if(!ls.length){grid.innerHTML=`<div class="empty">Our first pieces are in review. <a href="/sell-your-gear">Consign yours →</a></div>`;return;}
+    if(!ls.length){return;}
+    document.getElementById('recentSec').style.display='';
     grid.innerHTML=ls.map(l=>`<a href="/marketplace" class="card"><div class="im">${l.photos&&l.photos.length?`<img src="${API}${l.photos[0]}" alt="${esc(l.title)}" loading="lazy">`:'◉'}</div><div class="c">${esc(l.category)}</div><div class="t">${esc(l.title)}</div><div class="p">$${Number(l.price).toLocaleString()}</div></a>`).join('');
-  }catch(e){grid.innerHTML=`<div class="empty"><a href="/marketplace">View the collection →</a></div>`;}
+  }catch(e){}
 }
 loadRecent();
 document.addEventListener('click',e=>{const l=document.getElementById('links'),b=document.getElementById('burger');if(l.classList.contains('open')&&!l.contains(e.target)&&!b.contains(e.target))l.classList.remove('open');});
