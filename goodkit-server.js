@@ -4620,7 +4620,11 @@ app.post('/api/collector/analyze', requireCollector, analyzeUpload, async (req, 
     }
     cleanup();
     if (!images.length) return res.status(400).json({ error: 'Add at least one photo first.' });
+    const ownerSize = cclip((req.body && req.body.dimensions) || '', 120);
+    const ownerCat = cclip((req.body && req.body.category) || '', 60);
     const prompt = `You are helping a private collector record a Native American art piece from photos.
+
+Owner-stated size: ${ownerSize || 'not given'}. Owner-selected category: ${ownerCat || 'not given'}. Use the owner's size for the value estimate. If the piece is a weaving, rug or textile and no size is given, leave estimated_value empty.
 
 Write JSON only, with these keys:
 "title": a short plain title of what is visible (for example "Painted pottery jar with geometric bands"). No maker or tribe names.
