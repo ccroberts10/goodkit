@@ -69,3 +69,10 @@ h1{font-family:var(--disp);font-weight:400;text-transform:uppercase;letter-spaci
 .hero-index h1{font-size:clamp(38px,7vw,72px)}
 .hero-index .dek{max-width:34em}
 .list{padding:clamp(20px,3vw,40px) 0 clamp(56px,8vw,96px)}
+
+.fig{margin:0 0 1.6em}
+.fig img{display:block;width:100%;height:auto;border:1px solid var(--line)}
+.fig figcaption{font-size:13px;color:var(--mut);margin-top:8px;line-height:1.5}
+.fig.hero{margin:0 0 clamp(28px,4vw,44px)}
+.art .fig{max-width:460px}
+@media(max-width:560px){.art .fig{max-width:100%}}
