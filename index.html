@@ -195,7 +195,7 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 <header class="top px">
   <nav class="nav">
     <a href="/" class="logo" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a>
-    <div class="links" id="links"><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/stories">Stories</a><a href="/collections">Collections</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a><a href="/portal">Seller login</a></div>
+    <div class="links" id="links"><a href="/marketplace">Shop</a><a href="/shops">Dealers</a><a href="/collections">Collections</a><a href="/my-collection">My Collection</a><a href="/blog">Journal</a><a href="/sell-your-gear">Consign</a><a href="/portal">Seller login</a></div>
     <button class="burger" id="burger" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('open')"><span></span><span></span><span></span></button>
   </nav>
 </header>
@@ -273,7 +273,7 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 <script>function nlSub(f){var m=f.parentNode.querySelector('.nl-m');m.textContent='Sending...';fetch('/api/newsletter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:f.email.value,company_site:f.company_site.value,source:location.pathname})}).then(function(r){return r.json()}).then(function(j){m.textContent=j.message||j.error||'Done.';if(j.ok)f.reset()}).catch(function(){m.textContent='Could not subscribe. Try again.'});return false}</script>
 <footer class="px">
   <div class="f-top">
-    <div><a href="/">Home</a><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a></div>
+    <div><a href="/">Home</a><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/about">Our story</a><a href="/stories">Stories</a><a href="/my-collection">My Collection</a><a href="/sell-your-gear">Consign</a></div>
     <div><a href="/portal">Seller login</a><a href="mailto:marketplace@heirloomtrades.com">Contact</a></div>
     <div><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
   </div>
