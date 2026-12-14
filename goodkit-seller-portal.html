@@ -309,7 +309,19 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
       <div class="tab" onclick="switchTab('create')">+ List a Piece</div>
     </div>
 
-    <div class="pane active" id="pane-listings"><div id="listingsList"><div class="spinner"></div></div></div>
+    <div class="pane active" id="pane-listings"><div id="listingsList"><div class="spinner"></div></div>
+    <div class="chk" id="shopCta" style="margin-top:18px"><h4>Selling as a gallery, dealer or trading post?</h4>
+      <div style="font-size:14px;color:var(--ink-soft);line-height:1.5;margin-bottom:10px">Open a shop for your own storefront page. It uses this same account, so there is nothing new to learn. Same 15% fee, no listing fees. 90% once you have 20 or more pieces.</div>
+      <button class="btn btn-outline btn-sm" id="shopOpenBtn" onclick="document.getElementById('shopForm').style.display='block';this.style.display='none'">Open a shop</button>
+      <div id="shopForm" style="display:none;margin-top:6px">
+        <div class="form-group"><label class="form-label">Shop name</label><input class="form-input" id="shopName" maxlength="120" placeholder="e.g. Rio Grande Trading Post"></div>
+        <div class="form-group"><label class="form-label">City, state</label><input class="form-input" id="shopCity" maxlength="80"></div>
+        <div class="form-group"><label class="form-label">Type of shop</label><select class="form-select" id="shopType"><option>Gallery</option><option>Dealer</option><option>Trading post</option><option>Estate seller</option><option>Other</option></select></div>
+        <label style="display:flex;gap:8px;font-size:13px;line-height:1.5;margin-bottom:10px"><input type="checkbox" id="shopAtt" style="margin-top:3px;flex:none">I will describe every piece truthfully, as seller-stated, and will not misrepresent anything as made by a Native American tribe member unless my documentation supports it.</label>
+        <button class="btn btn-primary btn-sm" onclick="submitShop(this)">Send application</button>
+        <div id="shopMsg" style="font-size:13px;margin-top:8px"></div>
+      </div></div>
+</div>
     <div class="pane" id="pane-offers"><div id="offersList"><div class="spinner"></div></div></div>
     <div class="pane" id="pane-messages"><div id="messagesList"><div class="spinner"></div></div></div>
     <div class="pane" id="pane-sales"><div id="salesList"><div class="spinner"></div></div></div>
@@ -1528,6 +1540,18 @@ function renderChecklist(){
 }
 document.addEventListener('DOMContentLoaded',()=>{wzInit();});
 if(document.readyState!=='loading')wzInit();
+
+
+async function submitShop(btn){
+  const m=document.getElementById('shopMsg');const name=document.getElementById('shopName').value.trim();
+  if(!name){m.style.color='#c0392b';m.textContent='Add a shop name.';return}
+  if(!document.getElementById('shopAtt').checked){m.style.color='#c0392b';m.textContent='Please check the confirmation.';return}
+  btn.disabled=true;m.style.color='';m.textContent='Sending...';
+  try{const r=await fetch(API+'/api/shop-apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shop_name:name,contact_name:(SELLER&&SELLER.name)||SELLER.email,contact_email:SELLER.email,city:document.getElementById('shopCity').value.trim(),shop_type:document.getElementById('shopType').value,attested:true,about:'Applied from the seller portal'})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'Error');
+    m.style.color='#2f7a3a';m.textContent='Application received. We review within one business day and email you.';btn.style.display='none'}
+  catch(e){m.style.color='#c0392b';m.textContent=e.message||'Could not send';btn.disabled=false}
+}
 
 // ── Keyword chip input ──────────────────────────────────────────
 let kwTags = [];
