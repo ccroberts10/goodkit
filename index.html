@@ -173,6 +173,21 @@ footer{margin-top:0;border-top:1px solid var(--line);padding-top:clamp(40px,5vw,
 .cons-in{padding-top:clamp(48px,6vw,96px);padding-bottom:clamp(48px,6vw,96px)}
 .f-top{margin-bottom:clamp(32px,4vw,56px)}
 @media(min-width:700px){.stmt{padding-top:clamp(28px,3vw,44px);padding-bottom:clamp(28px,3vw,44px);border-bottom:1px solid var(--line);margin-bottom:clamp(36px,4vw,60px)}.stmt h2{font-size:clamp(28px,3.4vw,50px);text-align:right}.stmt h2 i{display:inline;font-size:1em;margin:0 .25em 0 0}.stmt h2 br{display:none}.stmt+.sec{padding-top:0}.orn{width:clamp(30px,3.4vw,48px)}}
+/* full-bleed hero on every screen size */
+header.top{position:absolute;left:0;right:0;top:0;z-index:5}
+.hero-wrap{position:relative}
+.hero-wrap .hero-img{aspect-ratio:auto;height:100vh;height:100svh;min-height:600px;background-position:center 45%}
+.hero-wrap .hero-img::before{background:linear-gradient(180deg,rgba(33,31,28,.6),rgba(33,31,28,0) 24%,rgba(33,31,28,0) 34%,rgba(33,31,28,.6) 62%,rgba(33,31,28,.92))}
+.hero-wrap .big-sec{position:absolute;left:0;right:0;bottom:0;z-index:3}
+@media(max-width:860px){
+.eyebrow{font-size:10.5px;letter-spacing:.3em;margin-bottom:14px}
+.hero-wrap .big{font-size:clamp(38px,11.5vw,60px);padding-bottom:16px}
+.hero-sub{font-size:15px;line-height:1.5;margin:0 0 22px;max-width:30em}
+.hero-cta{align-items:center;gap:14px 24px;padding-bottom:max(34px,env(safe-area-inset-bottom,0px))}
+.hero-cta .btn{font-size:10px;letter-spacing:.24em;padding:16px 22px}
+.hero-cta .btn:not(.fill){border:0;border-bottom:1px solid var(--sand);padding:6px 0}
+.logo img{height:46px}
+}
 </style>
 </head>
 <body>
@@ -186,9 +201,9 @@ footer{margin-top:0;border-top:1px solid var(--line);padding-top:clamp(40px,5vw,
 
 <div class="hero-wrap">
 <section class="px big-sec">
-<div class="eyebrow">Native American art &middot; resale marketplace</div>
+<div class="eyebrow">Native American art resale</div>
 <h1 class="big"><span>Pieces with</span><span><em>provenance</em></span></h1>
-<p class="hero-sub">Buy and sell pottery, jewelry, weavings and baskets from private collections. Every piece comes with a documented record of what is known, shipped insured.</p>
+<p class="hero-sub">Buy and sell Native American pottery, jewelry, weavings and baskets, each with a documented record and insured shipping.</p>
 <div class="hero-cta"><a class="btn fill" href="/marketplace">Browse the collection</a><a class="btn" href="/sell-your-gear">Consign a piece</a></div>
 </section>
 
