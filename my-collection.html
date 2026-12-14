@@ -14,6 +14,9 @@
 <style>
 input,select,textarea{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--tx);font:inherit;font-size:16px;padding:12px 13px;border-radius:0}
 textarea{min-height:120px;resize:vertical}
+button.btn{background:transparent;-webkit-appearance:none;appearance:none;border-radius:0;font-family:inherit}
+button.btn.fill{background:var(--sand);color:#1d1a17}
+input:-webkit-autofill,select:-webkit-autofill,textarea:-webkit-autofill{-webkit-text-fill-color:var(--tx);box-shadow:0 0 0 100px var(--bg2) inset;caret-color:var(--tx)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--sand)}
 label{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--sand);display:block;margin-bottom:6px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
