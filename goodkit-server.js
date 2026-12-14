@@ -1852,10 +1852,7 @@ app.post('/listings', upload.array('photos', 8), async (req, res) => {
     // Fall back to session-stored stripe_account_id if client didn't send one
     const sellerSession = db.prepare("SELECT * FROM seller_sessions WHERE email=? AND used=1 AND stripe_account_id IS NOT NULL AND stripe_account_id != '' ORDER BY created_at DESC LIMIT 1").get(seller_email);
     const stripe_account_id = client_stripe_id || sellerSession?.stripe_account_id || null;
-    if (!stripe_account_id) return res.status(400).json({ error: 'Seller must complete Stripe onboarding first' });
-    // Require shipping address before listing — needed for label generation on sale
-    const addrCheck = db.prepare("SELECT ship_street1 FROM seller_sessions WHERE email=? AND used=1 AND ship_street1 IS NOT NULL AND ship_street1 != '' ORDER BY created_at DESC LIMIT 1").get(seller_email);
-    if (!addrCheck) return res.status(400).json({ error: 'Please add your shipping address in the portal before listing. Required to generate prepaid labels when items sell.' });
+    // Payouts and shipping address are set up AFTER listing; a purchase is held until both exist (see purchase guard).
     const priceInCents  = Math.round(parseFloat(price) * 100);
     const shippingCents = Math.round(parseFloat(shipping_estimate || 0) * 100);
     const weightOz      = parseInt(weight_oz || 0) || 0;
@@ -2093,6 +2090,16 @@ app.post('/checkout', async (req, res) => {
       }
     };
 
+    // Hold the purchase until the seller has finished payouts (and a ship-from address, for portal sellers).
+    {
+      const sess = db.prepare("SELECT stripe_account_id, ship_street1 FROM seller_sessions WHERE email=? AND used=1 ORDER BY created_at DESC").all(listing.seller_email);
+      const hasAcct = x => x && String(x).startsWith('acct_');
+      const sid = hasAcct(listing.stripe_account_id) ? listing.stripe_account_id : (sess.find(r => hasAcct(r.stripe_account_id)) || {}).stripe_account_id;
+      if (!hasAcct(sid) || (sess.length && !sess.some(r => r.ship_street1))) {
+        return res.status(409).json({ error: 'This piece is almost ready. The seller is finishing setup, so it cannot be purchased just yet. Please check back soon.' });
+      }
+      if (sid !== listing.stripe_account_id) { listing.stripe_account_id = sid; db.prepare('UPDATE listings SET stripe_account_id=? WHERE id=?').run(sid, listing.id); }
+    }
     const hasStripeAccount = listing.stripe_account_id &&
       listing.stripe_account_id.trim() !== '' &&
       listing.stripe_account_id.startsWith('acct_');

@@ -166,7 +166,12 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
 .fee-row.total{font-weight:700;border-top:1px solid var(--border);margin-top:4px;padding-top:6px;font-size:15px;}
 .fee-row .orange{color:var(--orange);}
 @media(max-width:600px){nav{padding:0 16px;}}
-.dot{display:inline-block;width:.2em;height:.15em;margin-left:.06em;border-radius:50%;background:#2AA6A1;font-size:0;vertical-align:baseline}</style>
+.dot{display:inline-block;width:.2em;height:.15em;margin-left:.06em;border-radius:50%;background:#2AA6A1;font-size:0;vertical-align:baseline}
+.wz-bar{display:flex;gap:6px;margin:0 0 6px}.wz-s{flex:1;height:4px;background:var(--border);border-radius:2px}.wz-s.on{background:#B5603E}
+.wz-t{font-size:13px;color:var(--ink-soft);margin-bottom:14px;display:flex;justify-content:space-between}.wz-h{font-size:20px;margin:0 0 4px}.wz-sub{font-size:13px;color:var(--ink-soft);margin:0 0 16px;line-height:1.5}
+.wz-nav{display:flex;gap:10px;margin-top:14px}.wz-nav .btn{flex:1;justify-content:center;padding:12px}
+.chk{background:var(--surface,#fff);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin:0 0 14px}.chk h4{margin:0 0 8px;font-size:15px}.chk .ci{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px;border-top:1px solid var(--border)}.chk .ci:first-of-type{border-top:0}.chk .ci .d{width:20px;height:20px;border-radius:50%;border:2px solid #B5603E;flex:none;text-align:center;font-size:12px;line-height:16px;color:#fff}.chk .ci.ok .d{background:#2f7a3a;border-color:#2f7a3a}.chk .ci .go{margin-left:auto}
+</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Italiana&display=swap"><link rel="stylesheet" href="/heirloom-theme.css"></head>
 <body>
 
@@ -208,6 +213,7 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
       <button class="btn btn-primary btn-sm" onclick="switchTab('create')">+ List Something</button>
     </div>
 
+    <div id="setupChecklist"></div>
     <div id="stripeBanner" class="stripe-banner">
       <div class="stripe-dot" id="stripeDot"></div>
       <div id="stripeBannerText" style="flex:1;"></div>
@@ -697,9 +703,9 @@ function renderStripeBanner(account){
   document.getElementById('stripeBanner').className='stripe-banner'+(ok?' connected':'');
   document.getElementById('stripeBannerText').innerHTML=ok
     ?`<strong>Payouts connected</strong> — you keep <strong>${pct}%</strong> of every sale, deposited straight to your bank within 2 days.${tierLabel}`
-    :`<strong>Set up payouts</strong> — takes 2 minutes. You keep <strong>${pct}%</strong> of every sale, deposited straight to your bank.${tierLabel}`;
+    :`<strong>Set up payouts</strong> — takes 2 minutes. You can list first; buyers can purchase once this is done. You keep <strong>${pct}%</strong> of every sale, deposited straight to your bank.${tierLabel}`;
   const sb=document.getElementById('stripeBtn');sb.hidden=!!ok;sb.style.display=ok?'none':'';
-  renderShipBanner();
+  renderShipBanner();renderChecklist();
 }
 
 function renderShipBanner(){
@@ -724,7 +730,7 @@ function renderShipBanner(){
   }else{
     dot.className='stripe-dot';
     banner.className='stripe-banner';
-    text.innerHTML='<strong>⚠️ Add your shipping address</strong> — required before you can list. We use it to generate prepaid labels the moment your item sells.';
+    text.innerHTML='<strong>⚠️ Add your shipping address</strong> — needed to print your prepaid shipping label when a piece sells. You can list first.';
     btn.textContent='Add Address →';
   }
 }
@@ -789,8 +795,10 @@ async function loadDashData(){
     const d=await r.json();
     if(!d.success){clearS();showLogin();return;}
     const listings=d.listings||[], offers=d.offers||[], messages=d.threads||[], sales=d.sales||[];
+    window.LISTING_COUNT=listings.length;
     renderStats(listings,sales);
     renderListings(listings);
+    renderChecklist();
     renderOffers(offers,listings);
     renderMessages(messages,listings);
     renderSales(sales);
@@ -1387,7 +1395,6 @@ async function submitListing(e){
   if(!titleVal){showToast('Please add a title','error');return;}
   if(!priceVal||parseFloat(priceVal)<1){showToast('Price must be at least $1','error');return;}
   if(!photoFiles.length){showToast('Please add at least one photo','error');return;}
-  if(!SELLER?.stripe_connected){showToast('Set up payouts first — takes 2 minutes','error');openPayoutSetup();return;}
   const qty=parseInt(document.getElementById('newQty').value)||1;
   const btn=document.getElementById('submitBtn');
   btn.disabled=true;
@@ -1458,12 +1465,69 @@ async function submitListing(e){
     document.getElementById('newQty').value='1';
     document.getElementById('qtyHint').style.display='none';
     document.querySelectorAll('.tier-card').forEach((c,i)=>c.classList.toggle('selected',i===0));
-    updateFeeCalc();switchTab('listings');loadDashData();
+    updateFeeCalc();wzGo(1);switchTab('listings');loadDashData();
   }catch(err){
     showToast(err.message||'Could not publish','error');
     btn.disabled=false;btn.textContent='Publish Listing';
   }
 }
+
+
+// ── Listing wizard (3 steps) and setup checklist ───────────────
+let wzStep=1;
+function wzGo(n){
+  wzStep=n;
+  document.querySelectorAll('#pane-create .wz-pane').forEach(p=>p.style.display=(+p.dataset.s===n)?'':'none');
+  document.querySelectorAll('#pane-create .wz-s').forEach((b,i)=>b.classList.toggle('on',i<n));
+  const lab=document.getElementById('wzLabel');if(lab)lab.textContent='Step '+n+' of 3: '+['Photos and basics','Price and shipping','Details buyers trust'][n-1];
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function wzNext(from){
+  if(from===1){
+    if(!photoFiles.length){showToast('Add at least one photo','error');return;}
+    if(!document.getElementById('newTitle').value.trim()){showToast('Add a title','error');return;}
+    if(!document.getElementById('newCat').value){showToast('Pick a category','error');return;}
+  }
+  if(from===2){
+    const pv=parseFloat(document.getElementById('newPrice').value);
+    if(!pv||pv<1){showToast('Enter a price of at least $1','error');return;}
+  }
+  wzGo(from+1);
+}
+function wzInit(){
+  const f=document.querySelector('#pane-create form.create-form');if(!f||f.dataset.wz)return;f.dataset.wz='1';
+  const has=(el,id)=>el.id===id||el.querySelector('#'+id);
+  const kids=[...f.children];
+  const panes={1:document.createElement('div'),2:document.createElement('div'),3:document.createElement('div')};
+  Object.keys(panes).forEach(k=>{panes[k].className='wz-pane';panes[k].dataset.s=k;});
+  const submit=document.getElementById('submitBtn');
+  kids.forEach(el=>{
+    if(el.contains(submit)||el===submit)return;
+    let st=3;
+    if(['photoInput','newTitle','newCat','sizeGroup','newDesc'].some(i=>has(el,i)))st=1;
+    else if(['newCond','newQty','newPrice','weightTiersGroup','allowsPickup','newWeight'].some(i=>has(el,i))||el.id==='feeCalc')st=2;
+    panes[st].appendChild(el);
+  });
+  const hd=(n,t,s)=>{const d=document.createElement('div');d.innerHTML='<h3 class="wz-h">'+t+'</h3><p class="wz-sub">'+s+'</p>';return d};
+  panes[1].prepend(hd(1,'Add photos and the basics','Start with photos. Tap AI Assist after adding one and it drafts the title and description for you to edit.'));
+  panes[2].prepend(hd(2,'Price and shipping','You keep 85% of the price. We provide an insured, prepaid shipping label when it sells.'));
+  panes[3].prepend(hd(3,'Details buyers trust','These are required so buyers know what they are getting. Everything is shown as seller-stated. If you do not know something, say so.'));
+  const nav=(n,back,next)=>{const d=document.createElement('div');d.className='wz-nav';d.innerHTML=(back?'<button type="button" class="btn btn-outline" onclick="wzGo('+(n-1)+')">Back</button>':'')+(next?'<button type="button" class="btn btn-primary" onclick="wzNext('+n+')">Next</button>':'');return d};
+  panes[1].appendChild(nav(1,false,true));panes[2].appendChild(nav(2,true,true));
+  const n3=document.createElement('div');n3.className='wz-nav';n3.innerHTML='<button type="button" class="btn btn-outline" onclick="wzGo(2)">Back</button>';n3.appendChild(submit);panes[3].appendChild(n3);
+  const bar=document.createElement('div');bar.innerHTML='<div class="wz-bar"><div class="wz-s on"></div><div class="wz-s"></div><div class="wz-s"></div></div><div class="wz-t"><span id="wzLabel"></span><span>No fee to list</span></div>';
+  f.appendChild(bar);[1,2,3].forEach(k=>f.appendChild(panes[k]));
+  submit.style.flex='1';wzGo(1);
+}
+function renderChecklist(){
+  const el=document.getElementById('setupChecklist');if(!el||!SELLER)return;
+  const hasL=(window.LISTING_COUNT||0)>0,pay=!!SELLER.stripe_connected,addr=!!(SELLER.shipping_address&&SELLER.shipping_address.street1);
+  if(hasL&&pay&&addr){el.innerHTML='';return}
+  const row=(ok,txt,btn,fn)=>'<div class="ci'+(ok?' ok':'')+'"><span class="d">'+(ok?'✓':'')+'</span><span>'+txt+'</span>'+(ok?'':'<button class="btn btn-outline btn-xs go" onclick="'+fn+'">'+btn+'</button>')+'</div>';
+  el.innerHTML='<div class="chk"><h4>Get set up</h4>'+row(hasL,'List your first piece','List a piece',"switchTab('create')")+row(pay,'Set up payouts, so you can get paid','Set up',"openPayoutSetup()")+row(addr,'Add your ship-from address','Add',"openShipModal()")+'</div>';
+}
+document.addEventListener('DOMContentLoaded',()=>{wzInit();});
+if(document.readyState!=='loading')wzInit();
 
 // ── Keyword chip input ──────────────────────────────────────────
 let kwTags = [];
@@ -1506,12 +1570,6 @@ function kwCommit() { if (document.getElementById('keywordInput')?.value) { kwAd
 function kwLoad(csv) { kwTags = (csv||'').split(',').map(s=>s.trim()).filter(Boolean); kwRender(); }
 
 function switchTab(name){
-  // Block create tab if no shipping address saved
-  if(name==='create' && SELLER && !SELLER.shipping_address?.street1){
-    showToast('Add your shipping address first — required for label generation','error');
-    openShipModal();
-    return;
-  }
   const names=['listings','offers','messages','sales','create'];
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',names[i]===name));
   document.querySelectorAll('.pane').forEach(p=>p.classList.remove('active'));
