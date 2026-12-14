@@ -988,8 +988,11 @@ app.use(express.static(__dirname, { index: false })); // serve icons, og-image, 
 
 // ── EMAIL ────────────────────────────────────────────────────────────────────
 async function sendEmail(to, subject, html) {
-  try { await resend.emails.send({ from: FROM_EMAIL, to, subject, html }); }
-  catch(err) { console.error('Email error:', err.message); }
+  try {
+    const r = await resend.emails.send({ from: FROM_EMAIL, to, subject, html });
+    if (r && r.error) { console.error('EMAIL FAILED (Resend):', r.error.message || JSON.stringify(r.error), '| from:', FROM_EMAIL, '| to:', to); return false; }
+    return true;
+  } catch(err) { console.error('Email error:', err.message, '| from:', FROM_EMAIL); return false; }
 }
 
 // Heirloom brand: Trail Burn #C8613F, Paper #F5F0E8, Gravel ink #1A1A14
@@ -1375,11 +1378,12 @@ async function handleMagicLink(req, res) {
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     db.prepare("INSERT INTO seller_sessions (id, email, token, role, expires_at) VALUES (?, ?, ?, 'seller', ?)").run(uuidv4(), emailClean, token, expiresAt);
     const link = `${BASE_URL}/portal?token=${token}`;
-    await sendEmail(email, 'Your Heirloom Seller Portal Login', emailTemplate('Seller Portal Access',
+    const sent = await sendEmail(email, 'Your Heirloom Seller Portal Login', emailTemplate('Seller Portal Access',
       `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 20px;">Click below to access your seller portal. Link expires in 30 minutes.</p>
        <a href="${link}" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Access Portal →</a>
        <p style="font-size:12px;color:#888;margin:20px 0 0;">If you didn't request this, ignore this email.</p>`
     ));
+    if (!sent) return res.status(502).json({ error: 'We could not send the email right now. Please try again shortly or contact support.' });
     res.json({ success: true, message: 'Login link sent to ' + email });
   } catch(err) { console.error('Magic link error:', err); res.status(500).json({ error: err.message }); }
 }
@@ -4361,7 +4365,8 @@ app.post('/api/collector/login', collectorLoginLimiter, async (req, res) => {
     const token = uuidv4() + uuidv4();
     db.prepare("INSERT INTO collector_sessions (token,email,kind,next_url,expires_at) VALUES (?,?,'link',?,?)").run(token, email, safeNext(req.body.next), new Date(Date.now() + 30 * 60 * 1000).toISOString());
     const link = `${BASE_URL}/my-collection?t=${token}`;
-    await sendEmail(email, 'Your Heirloom sign-in link', emailTemplate('Sign in to your collection', `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 20px;">Click below to open your collection. The link works once and expires in 30 minutes.</p><a href="${link}" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Open my collection</a><p style="font-size:12px;color:#888;margin:20px 0 0;">If you did not request this, ignore this email.</p>`));
+    const sentOk = await sendEmail(email, 'Your Heirloom sign-in link', emailTemplate('Sign in to your collection', `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 20px;">Click below to open your collection. The link works once and expires in 30 minutes.</p><a href="${link}" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Open my collection</a><p style="font-size:12px;color:#888;margin:20px 0 0;">If you did not request this, ignore this email.</p>`));
+    if (!sentOk) return res.status(502).json({ error: 'We could not send the email right now. Please try again shortly.' });
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: 'Could not send the link. Please try again.' }); }
 });
