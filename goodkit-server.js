@@ -687,11 +687,22 @@ function getFoundingSellerCount() {
   const r2 = db.prepare("SELECT COUNT(*) as n FROM shop_accounts WHERE seller_tier='founding'").get();
   return (r1?.n || 0) + (r2?.n || 0);
 }
+// Shops with 20+ approved, unsold listings get 90/10; below 20 they pay the standard 85/15.
+// Evaluated live, so a shop that drops under 20 returns to 85/15.
+const SHOP_VOLUME_MIN = 20;
+function effectiveSellerTier(email, accountType, tier) {
+  tier = tier || 'standard';
+  if (accountType !== 'shop' || tier === 'founding') return tier;
+  try {
+    const n = db.prepare("SELECT COUNT(*) AS n FROM listings WHERE seller_email=? AND status='approved' AND sold_at IS NULL").get(email).n;
+    return n >= SHOP_VOLUME_MIN ? 'volume' : tier;
+  } catch (e) { return tier; }
+}
 function calculateSplit(itemPriceCents, shippingCents, ccxCode, accountType, sellerTier) {
   shippingCents = shippingCents || 0;
   const isShop        = accountType === 'shop';
   const isProConsign  = accountType === 'pro_consign';
-  const isFounding    = sellerTier === 'founding';
+  const isFounding    = sellerTier === 'founding' || sellerTier === 'volume'; // volume = shop with 20+ active listings
   // pro_athlete: athlete lists own gear, same 85/15 as individual sellers
   // founding sellers: 90/10 regardless of account type (individual or shop)
   // Heirloom: shops pay the same flat 15% as individual sellers (85/15)
@@ -1514,7 +1525,7 @@ app.get('/seller/portal', (req, res) => {
     if (new Date(session.expires_at) < new Date()) return res.status(401).json({ error: 'Session expired' });
     const email    = session.email;
     const accountType = session.account_type || 'individual';
-    const sellerTier  = session.seller_tier || 'standard';
+    const sellerTier  = effectiveSellerTier(email, accountType, session.seller_tier);
     const shopSlug    = session.shop_slug || null;
     const listings = db.prepare("SELECT * FROM listings WHERE seller_email = ? ORDER BY created_at DESC").all(email)
       .map(l => ({
@@ -1575,8 +1586,8 @@ app.get('/seller/portal', (req, res) => {
         shopSlug:   shopSlug,
         sellerTier: sellerTier,
         isFounding: sellerTier === 'founding',
-        sellerPct:  sellerTier === 'founding' ? 90 : (accountType === 'shop' ? 65 : 85),
-        platformPct: sellerTier === 'founding' ? 10 : (accountType === 'shop' ? 35 : 15),
+        sellerPct:  (sellerTier === 'founding' || sellerTier === 'volume') ? 90 : 85,
+        platformPct: (sellerTier === 'founding' || sellerTier === 'volume') ? 10 : 15,
         storefrontUrl: shopSlug ? `${SITE_URL}/shop/${shopSlug}` : null,
         donation_recipient:     session.donation_recipient || null,
         donation_recipient_url: session.donation_recipient_url || null,
@@ -1807,7 +1818,7 @@ app.post('/checkout', async (req, res) => {
     const resolvedDeliveryType = buyerWantsPickup ? 'local_pickup' : 'ship';
     const shippingCents = buyerWantsPickup ? 0 : (listing.shipping_estimate || 0);
     const sellerSession = db.prepare("SELECT seller_tier, account_type, extra_donation_pct, donation_recipient FROM seller_sessions WHERE email=? ORDER BY created_at DESC LIMIT 1").get(listing.seller_email);
-    const split         = calculateSplit(listing.price, shippingCents, listing.ccx_code, sellerSession?.account_type || 'individual', sellerSession?.seller_tier || 'standard');
+    const split         = calculateSplit(listing.price, shippingCents, listing.ccx_code, sellerSession?.account_type || 'individual', effectiveSellerTier(listing.seller_email, sellerSession?.account_type || 'individual', sellerSession?.seller_tier));
     const totalCharge   = listing.price + shippingCents;
     const labelInfo     = getLabelTier(listing.weight_oz);
 
