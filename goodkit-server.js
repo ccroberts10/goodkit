@@ -1167,7 +1167,7 @@ STRICT RULES (these protect sellers and buyers under the federal Indian Arts and
 Return ONLY valid JSON with these exact fields:
 {
   "title": "concise descriptive title (object type + visible style/material + key feature, 4-8 words; no maker or tribe unless a legible signature is visible)",
-  "category": "one of: Acoma Pottery, Hopi Pottery, Santa Clara Pottery, San Ildefonso Pottery, Zuni Pottery, Micaceous Pottery, Other Pueblo Pottery, Bracelets & Cuffs, Rings, Necklaces, Earrings, Zuni Inlay & Needlepoint, Heishi & Beadwork Jewelry, Concho Belts & Buckles, Navajo Rugs, Navajo Weavings, Blankets & Textiles, Baskets, Katsina Carvings, Fetishes & Carvings, Paintings, Prints & Drawings, Beadwork, Other (choose a category only when the style is clearly visible; otherwise Other)",
+  "category": "one of: Acoma Pottery, Hopi Pottery, Santa Clara Pottery, San Ildefonso Pottery, Zuni Pottery, Micaceous Pottery, Storytellers, Other Pueblo Pottery, Bracelets & Cuffs, Rings, Necklaces, Earrings, Zuni Inlay & Needlepoint, Heishi & Beadwork Jewelry, Concho Belts & Buckles, Navajo Rugs, Navajo Weavings, Blankets & Textiles, Baskets, Katsina Carvings, Fetishes & Carvings, Paintings, Prints & Drawings, Beadwork, Other (choose a category only when the style is clearly visible; otherwise Other)",
   "condition": "one of: New, Like New, Good, Fair, Poor",
   "description": "2-4 sentences describing only what is visible: form, size cues, materials, decoration, markings, and any visible damage or repair. Be honest about wear. Do not claim a maker, tribe, age, or authenticity.",
   "keywords": "comma-separated search terms: object type, visible materials, visible style terms, any legible signature text",
@@ -3363,7 +3363,7 @@ function slugify(str) {
 
 // Category groups for landing pages
 const CATEGORY_GROUPS = [
-  { slug: 'pottery',        label: 'Pueblo Pottery',    desc: 'Pueblo pottery from Acoma, Hopi, Santa Clara, San Ildefonso, Zuni, and micaceous traditions — vintage and contemporary, with maker and provenance details.', cats: ['Acoma Pottery','Hopi Pottery','Santa Clara Pottery','San Ildefonso Pottery','Zuni Pottery','Micaceous Pottery','Other Pueblo Pottery'] },
+  { slug: 'pottery',        label: 'Pueblo Pottery',    desc: 'Pueblo pottery from Acoma, Hopi, Santa Clara, San Ildefonso, Zuni, and micaceous traditions — vintage and contemporary, with maker and provenance details.', cats: ['Acoma Pottery','Hopi Pottery','Santa Clara Pottery','San Ildefonso Pottery','Zuni Pottery','Micaceous Pottery','Storytellers','Other Pueblo Pottery'] },
   { slug: 'jewelry',        label: 'Silver & Turquoise Jewelry', desc: 'Handmade Native American silver and turquoise jewelry: cuffs, rings, necklaces, earrings, concho belts, and inlay work.', cats: ['Bracelets & Cuffs','Rings','Necklaces','Earrings','Zuni Inlay & Needlepoint','Heishi & Beadwork Jewelry','Concho Belts & Buckles'] },
   { slug: 'weavings',       label: 'Weavings & Textiles', desc: 'Navajo (Diné) rugs, weavings, and Native textiles from known weavers and regions.',                                                                      cats: ['Navajo Rugs','Navajo Weavings','Blankets & Textiles'] },
   { slug: 'baskets',        label: 'Baskets',           desc: 'Hand-woven Native American baskets from Southwest, California, Great Basin, and Plateau traditions.',                                                     cats: ['Baskets'] },
