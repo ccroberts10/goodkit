@@ -141,6 +141,12 @@ const R2_ENABLED = !!(process.env.R2_ENDPOINT && process.env.R2_ACCESS_KEY_ID &&
 
 const DB_PATH = process.env.DB_PATH || './marketplace.db';
 const db = new Database(DB_PATH);
+try {
+  const _abs = path.resolve(DB_PATH);
+  const _up = path.resolve(process.env.UPLOAD_DIR || './uploads');
+  console.log('[storage] database: ' + _abs + ' | uploads: ' + _up);
+  if (!_abs.startsWith('/data') && !process.env.RAILWAY_VOLUME_MOUNT_PATH) console.warn('[storage] WARNING: database is not on a mounted volume. Data will be lost on every deploy. Mount a Railway volume and set DB_PATH=/data/heirloom.db and UPLOAD_DIR=/data/uploads.');
+} catch (e) {}
 
 // ── SCHEMA ──────────────────────────────────────────────────────────────────
 // Clean P2P schema — no concierge, no staff, no dropoff tiers
