@@ -3109,15 +3109,25 @@ app.get('/listing/:idslug', (req, res) => {
     },
     "keywords": keywords
   })}</script>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Italiana&display=swap">
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{background:#1B1613;color:#f0f0f0;font-family:'Space Mono',monospace;min-height:100vh}
+    body{background:#1B1613;color:#f0f0f0;font-family:'Fraunces',Georgia,serif;font-weight:300;min-height:100vh}
     /* Nav */
     .nav{background:#1B1613;border-bottom:2px solid #222;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
     .nav-logo{font-size:20px;font-weight:700;text-decoration:none;color:#fff;letter-spacing:-0.5px}
     .nav-logo span{color:#C8613F}
-    .nav-cta{background:#C8613F;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none}
+    .nav-cta{background:#C8613F;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-family:inherit;font-size:11px;font-weight:600;letter-spacing:.25em;text-transform:uppercase;cursor:pointer;text-decoration:none;border-radius:0!important}
+    body{background:#2A2724!important;color:#EDE6D8}
+    .nav{background:#2A2724!important;border-bottom:1px solid rgba(255,255,255,.1)!important;height:64px!important}
+    .nav-cta{background:#CDB68B!important;color:#1d1a17!important}
+    .hero h1,.listing-title{font-family:'Italiana','Fraunces',serif;font-weight:400;text-transform:uppercase;letter-spacing:.04em}
+    .hero h1{font-size:clamp(32px,5vw,52px)!important}
+    .listing-price,.card-price{color:#CDB68B!important}
+    .card,.badge,.cat-tag,.cat-link{border-radius:0!important;background:#211F1C!important;border-color:rgba(255,255,255,.1)!important}
+    .card-img,.gallery-main{border-radius:0!important}
+    .cta-btn{background:#CDB68B!important;color:#1d1a17!important;border-radius:0!important;letter-spacing:.2em;text-transform:uppercase;font-size:12px!important}
+    footer,.other-cats h2{color:#a79f90!important}
     /* Content */
     .container{max-width:800px;margin:0 auto;padding:32px 20px 80px}
     /* Photo gallery */
@@ -3150,7 +3160,7 @@ app.get('/listing/:idslug', (req, res) => {
 </head>
 <body>
 <nav class="nav">
-  <a class="nav-logo" href="${SITE_URL}">heirloom<span>.</span></a>
+  <a class="nav-logo" href="${SITE_URL}" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades" style="display:block;height:44px;width:auto"></a>
   <div style="display:flex;gap:8px;align-items:center;">
     <a href="${SITE_URL}/about" style="color:#aaa;text-decoration:none;font-size:13px;">About</a>
     <a href="${SITE_URL}/blog" style="color:#aaa;text-decoration:none;font-size:13px;">Journal</a>
@@ -3262,14 +3272,24 @@ app.get('/gear/:categorySlug', (req, res) => {
     },
     mainEntity: { '@type': 'ItemList', itemListElement: itemListSchema }
   })}</script>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Italiana&display=swap">
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{background:#1B1613;color:#f0f0f0;font-family:'Space Mono',monospace;min-height:100vh}
+    body{background:#1B1613;color:#f0f0f0;font-family:'Fraunces',Georgia,serif;font-weight:300;min-height:100vh}
     .nav{background:#1B1613;border-bottom:2px solid #222;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
     .nav-logo{font-size:20px;font-weight:700;text-decoration:none;color:#fff}
     .nav-logo span{color:#C8613F}
-    .nav-cta{background:#C8613F;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none}
+    .nav-cta{background:#C8613F;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-family:inherit;font-size:11px;font-weight:600;letter-spacing:.25em;text-transform:uppercase;cursor:pointer;text-decoration:none;border-radius:0!important}
+    body{background:#2A2724!important;color:#EDE6D8}
+    .nav{background:#2A2724!important;border-bottom:1px solid rgba(255,255,255,.1)!important;height:64px!important}
+    .nav-cta{background:#CDB68B!important;color:#1d1a17!important}
+    .hero h1,.listing-title{font-family:'Italiana','Fraunces',serif;font-weight:400;text-transform:uppercase;letter-spacing:.04em}
+    .hero h1{font-size:clamp(32px,5vw,52px)!important}
+    .listing-price,.card-price{color:#CDB68B!important}
+    .card,.badge,.cat-tag,.cat-link{border-radius:0!important;background:#211F1C!important;border-color:rgba(255,255,255,.1)!important}
+    .card-img,.gallery-main{border-radius:0!important}
+    .cta-btn{background:#CDB68B!important;color:#1d1a17!important;border-radius:0!important;letter-spacing:.2em;text-transform:uppercase;font-size:12px!important}
+    footer,.other-cats h2{color:#a79f90!important}
     .hero{padding:40px 24px 32px;max-width:1100px;margin:0 auto}
     .hero h1{font-size:28px;font-weight:700;margin-bottom:10px}
     .hero p{color:#999;font-size:14px;line-height:1.7;font-family:system-ui,sans-serif;max-width:600px}
@@ -3298,7 +3318,7 @@ app.get('/gear/:categorySlug', (req, res) => {
 </head>
 <body>
 <nav class="nav">
-  <a class="nav-logo" href="${SITE_URL}">heirloom<span>.</span></a>
+  <a class="nav-logo" href="${SITE_URL}" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades" style="display:block;height:44px;width:auto"></a>
   <a class="nav-cta" href="${SITE_URL}/marketplace">Shop the collection</a>
 </nav>
 <div class="hero">
