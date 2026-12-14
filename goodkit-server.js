@@ -4411,6 +4411,7 @@ CREATE TABLE IF NOT EXISTS collector_sessions (token TEXT PRIMARY KEY, email TEX
 CREATE TABLE IF NOT EXISTS collections (id TEXT PRIMARY KEY, owner_email TEXT, name TEXT, slug TEXT, description TEXT, visibility TEXT DEFAULT 'private', created_at TEXT DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS collection_items (id TEXT PRIMARY KEY, collection_id TEXT, owner_email TEXT, slug TEXT, title TEXT, category TEXT, description TEXT, design TEXT, condition TEXT, maker_name TEXT, tribe_affiliation TEXT, year_made TEXT, materials TEXT, dimensions TEXT, provenance TEXT, record TEXT, photos TEXT, est_value TEXT, notes TEXT, hidden INTEGER DEFAULT 0, created_at TEXT DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS collection_comments (id TEXT PRIMARY KEY, target_type TEXT, target_id TEXT, collection_id TEXT, author_email TEXT, author_name TEXT, body TEXT, status TEXT DEFAULT 'visible', created_at TEXT DEFAULT (datetime('now')))`);
+try { db.exec('ALTER TABLE collections ADD COLUMN feature_home INTEGER DEFAULT 1'); } catch (e) {}
 const collectorLoginLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many sign-in requests. Try again later.' } });
 const commentLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'You are commenting too fast. Try again later.' } });
 const cclip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
@@ -4486,6 +4487,7 @@ app.put('/api/collector/collections/:id', requireCollector, (req, res) => {
     }
   }
   db.prepare('UPDATE collections SET name=?, description=?, visibility=? WHERE id=?').run(cclip(req.body.name, 80) || c.name, req.body.description != null ? cclip(req.body.description, 600) : c.description, vis, c.id);
+  if (req.body.feature_home != null) db.prepare('UPDATE collections SET feature_home=? WHERE id=?').run(req.body.feature_home ? 1 : 0, c.id);
   res.json({ success: true, visibility: vis, url: `${SITE_URL}/c/${c.slug}` });
 });
 app.delete('/api/collector/collections/:id', requireCollector, (req, res) => {
@@ -4679,7 +4681,7 @@ app.get('/collections', (req, res) => {
 function colNotFound() { return shopShell({ title: 'Collection not found | Heirloom Trades', desc: 'This collection was not found.', url: `${SITE_URL}/collections`, body: '<div class="wrap"><div class="ahead"><h1>Not found</h1><p class="dek">This collection is private or does not exist. <a href="/collections">Browse shared collections</a>.</p></div></div>' }); }
 app.get('/api/featured-collection', (req, res) => {
   try {
-    const rows = db.prepare("SELECT i.title, i.category, i.slug AS islug, i.photos, c.slug AS cslug, c.owner_email FROM collection_items i JOIN collections c ON c.id=i.collection_id WHERE c.visibility='public' AND i.hidden=0 ORDER BY i.created_at DESC LIMIT 24").all();
+    const rows = db.prepare("SELECT i.title, i.category, i.slug AS islug, i.photos, c.slug AS cslug, c.owner_email FROM collection_items i JOIN collections c ON c.id=i.collection_id WHERE c.visibility='public' AND COALESCE(c.feature_home,1)=1 AND i.hidden=0 ORDER BY i.created_at DESC LIMIT 24").all();
     const out = [];
     for (const r of rows) {
       let ph = []; try { ph = JSON.parse(r.photos || '[]'); } catch (e) {}

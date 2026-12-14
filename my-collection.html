@@ -76,7 +76,7 @@ fieldset{border:1px solid var(--line);padding:14px;display:grid;gap:14px;margin:
 
 <div class="panel" id="cpanel"><div class="row"><div><label for="cname">Collection name</label><input id="cname" maxlength="80"></div><div><label for="cdesc">Description</label><input id="cdesc" maxlength="600"></div></div>
 <div class="bar" style="margin:0"><button class="btn sm" id="csave">Save</button><button class="btn sm fill" id="vis"></button><button class="btn sm" id="cdel">Delete collection</button></div>
-<div id="shareLine" class="share"></div><div class="msg" id="cm"></div></div>
+<label class="ck" id="fhRow" style="display:none;margin-top:10px"><input type="checkbox" id="fh"><span>Show new pieces from this collection on the Heirloom homepage</span></label><div id="shareLine" class="share"></div><div class="msg" id="cm"></div></div>
 
 <div class="grid" id="items"></div>
 <p class="hint">Estimated value and private notes are only ever visible to you. Hidden pieces never appear in a shared collection.</p>
@@ -162,6 +162,7 @@ function render(){
   $('cn').textContent=cur.name;$('cname').value=cur.name;$('cdesc').value=cur.description||'';
   var pub=cur.visibility==='public';$('vis').textContent=pub?'Shared. Make private':'Private. Share this collection';
   $('shareLine').innerHTML=pub?'Public link: <a href="'+S.site+'/c/'+esc(cur.slug)+'" target="_blank">'+S.site+'/c/'+esc(cur.slug)+'</a> <button class="btn sm" id="cp" style="margin-left:8px">Copy</button>':'Only you can see this collection.';
+  $('fhRow').style.display=pub?'':'none';$('fh').checked=cur.feature_home!==0;$('fh').onchange=function(){api('PUT','/api/collector/collections/'+cur.id,{feature_home:$('fh').checked}).then(function(){cur.feature_home=$('fh').checked?1:0}).catch(function(x){say('cm',x.message,1)})};
   var cp=$('cp');if(cp)cp.onclick=function(){try{navigator.clipboard.writeText(S.site+'/c/'+cur.slug);cp.textContent='Copied'}catch(e){}};
   var its=colItems();
   $('items').innerHTML=its.length?its.map(function(i){return '<div class="it"><div class="im">'+(i.photos[0]?'<img src="'+esc(i.photos[0])+'" alt="">':'')+'</div><div class="bd"><div class="tt">'+esc(i.title)+(i.hidden?'<span class="tag">Hidden</span>':'')+'</div><div class="mt">'+esc([i.category,i.maker_name].filter(Boolean).join(' · '))+'</div><button class="btn sm" data-e="'+i.id+'">Edit</button><button class="btn sm" data-s="'+i.id+'" style="margin-left:6px">Sell this</button></div></div>'}).join(''):'<p class="dek" style="grid-column:1/-1">No pieces yet. Tap Add a piece to start.</p>';
@@ -174,7 +175,7 @@ $('ps').onclick=async function(){try{await api('PUT','/api/collector/profile',{d
 $('newcol').onclick=async function(){var n=prompt('Name your new collection');if(!n)return;try{var r=await api('POST','/api/collector/collections',{name:n});cur={id:r.id};await load(true)}catch(x){alert(x.message)}};
 $('csave').onclick=async function(){try{await api('PUT','/api/collector/collections/'+cur.id,{name:$('cname').value,description:$('cdesc').value});say('cm','Saved');await load(true)}catch(x){say('cm',x.message,1)}};
 $('vis').onclick=async function(){var to=cur.visibility==='public'?'private':'public';
-  if(to==='public'&&!confirm('Share this collection publicly? Anyone can view it and signed-in members can comment. Hidden pieces stay hidden. Estimated value and private notes are never shown.'))return;
+  if(to==='public'&&!confirm('Share this collection publicly? Anyone can view it, new pieces can appear on the Heirloom homepage (you can turn that off), and signed-in members can comment. Hidden pieces stay hidden. Estimated value and private notes are never shown.'))return;
   try{await api('PUT','/api/collector/collections/'+cur.id,{visibility:to});say('cm',to==='public'?'Shared. Copy the link to send it.':'Now private.');await load(true)}catch(x){say('cm',x.message,1)}};
 $('cdel').onclick=async function(){if(!confirm('Delete this collection and all its pieces? This cannot be undone.'))return;try{await api('DELETE','/api/collector/collections/'+cur.id);cur=null;await load()}catch(x){say('cm',x.message,1)}};
 
