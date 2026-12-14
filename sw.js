@@ -1,4 +1,4 @@
-const CACHE = 'heirloom-v2';
+const CACHE = 'heirloom-v3';
 const STATIC = [
   '/',
   '/marketplace',

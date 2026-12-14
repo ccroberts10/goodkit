@@ -1,11 +1,11 @@
 {
-  "name": "Heirloom",
+  "name": "Heirloom Trades",
   "short_name": "Heirloom",
   "description": "Native American art, documented resale",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1B1613",
-  "theme_color": "#1B1613",
+  "background_color": "#2A2724",
+  "theme_color": "#2A2724",
   "orientation": "portrait-primary",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
