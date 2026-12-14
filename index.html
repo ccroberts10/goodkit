@@ -141,7 +141,7 @@ footer{background:var(--bg2);padding-top:clamp(60px,8vw,110px);padding-bottom:50
 header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 .hero-wrap{position:relative}
 .hero-wrap .hero-img{aspect-ratio:auto;height:100vh;min-height:640px;background-position:center 45%}
-.hero-wrap .hero-img::before{background:linear-gradient(180deg,rgba(33,31,28,.55),rgba(33,31,28,0) 22%,rgba(33,31,28,0) 45%,rgba(33,31,28,.78))}
+.hero-wrap .hero-img::before{background:linear-gradient(180deg,rgba(33,31,28,.55),rgba(33,31,28,0) 22%,rgba(33,31,28,0) 28%,rgba(33,31,28,.55) 58%,rgba(33,31,28,.88))}
 .hero-wrap .big-sec{position:absolute;left:0;right:0;bottom:0;z-index:3}
 .hero-wrap .big{font-size:clamp(56px,8vw,140px);padding:0 0 clamp(36px,6vh,72px)}
 }
@@ -150,6 +150,13 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 .f-orn svg{width:clamp(28px,4vw,58px)}
 .copy{margin-top:40px;color:var(--mut);font-size:13px}
 @media(max-width:700px){.f-top{grid-template-columns:1fr 1fr}}
+
+.eyebrow{font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#EDE6D8;margin-bottom:18px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.hero-sub{font-size:clamp(16px,1.35vw,20px);line-height:1.55;max-width:560px;margin:4px 0 26px;color:var(--tx)}
+.hero-cta{display:flex;gap:14px;flex-wrap:wrap;padding-bottom:clamp(30px,5vh,64px)}
+.hero-wrap .big{font-size:clamp(40px,6vw,104px);padding:0 0 22px}
+@media(max-width:860px){.big{font-size:clamp(40px,11vw,64px);padding-bottom:20px}.hero-cta .btn{padding:17px 24px}}
+.logo{font-size:clamp(24px,2.6vw,36px)}
 </style>
 </head>
 <body>
@@ -162,7 +169,12 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 </header>
 
 <div class="hero-wrap">
-<section class="px big-sec"><h1 class="big"><span>Pieces with</span><span><em>provenance</em></span></h1></section>
+<section class="px big-sec">
+<div class="eyebrow">Native American art &middot; resale marketplace</div>
+<h1 class="big"><span>Pieces with</span><span><em>provenance</em></span></h1>
+<p class="hero-sub">Buy and sell pottery, jewelry, weavings and baskets from private collections. Every piece comes with a documented record of what is known, shipped insured.</p>
+<div class="hero-cta"><a class="btn fill" href="/marketplace">Browse the collection</a><a class="btn" href="/sell-your-gear">Consign a piece</a></div>
+</section>
 
 <section class="ph hero-img" style="background-image:url(/img/hero-1.jpg)">
   <svg viewBox="0 0 100 140" fill="none" stroke="#2A2724" stroke-width=".8"><path d="M4,140V50A46,46 0 0 1 96,50V140"/><path d="M18,140V50A32,32 0 0 1 82,50V140" opacity=".6"/><circle cx="50" cy="62" r="9" opacity=".7"/></svg>
