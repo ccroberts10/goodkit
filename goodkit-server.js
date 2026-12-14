@@ -4078,6 +4078,29 @@ app.post('/admin/shop-applications/:id/approve', async (req, res) => {
   res.json({ ok: true, founding, shop_id: shopId, slug, storefront: `${SITE_URL}/shop/${slug}`, profile_editor: `${SITE_URL}/shop-profile?token=${sessionToken}`, login_link: loginLink });
 });
 
+app.get('/admin/shops-review', (req, res) => {
+  if (req.query.key !== process.env.ADMIN_KEY) return res.status(401).send('Unauthorized');
+  res.setHeader('Content-Type', 'text/html');
+  res.send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Shops admin</title>
+<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:14px;color:#222}input,button{font:inherit;padding:10px;margin:4px 0}input{width:100%;box-sizing:border-box}button{cursor:pointer}.c{border:1px solid #ccc;padding:12px;margin:12px 0}.o{background:#f3f0ea;padding:10px;word-break:break-all;font-size:13px;margin-top:8px}</style></head><body>
+<h2>Shops</h2>
+<div class="c"><b>Quick create a shop (you)</b><input id="n" placeholder="Shop name (Heirloom Selects)"><input id="p" placeholder="Contact name"><input id="e" type="email" placeholder="Contact email"><label><input type="checkbox" id="f" checked style="width:auto"> Founding shop (90/10)</label><br><button onclick="qc()">Create and send login link</button><div id="r"></div></div>
+<h3>Applications</h3><div id="l">Loading...</div>
+<script>
+var K=new URLSearchParams(location.search).get('key'),H={'x-admin-key':K,'Content-Type':'application/json'};
+function e(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function out(j){return j.ok?'<div class="o">Storefront: '+e(j.storefront)+(j.founding?' (founding)':'')+'<br>Login link: '+e(j.login_link)+'<br>Profile editor: '+e(j.profile_editor)+'</div>':'<div class="o">'+e(j.error||'Failed')+'</div>'}
+async function ap(id,founding,el){var r=await fetch('/admin/shop-applications/'+id+'/approve',{method:'POST',headers:H,body:JSON.stringify({founding:founding})});var j=await r.json();el.innerHTML=out(j);load()}
+async function load(){var r=await fetch('/admin/shop-applications',{headers:H});if(!r.ok){document.getElementById('l').textContent='Unauthorized';return}var j=await r.json();
+document.getElementById('l').innerHTML=j.applications.map(function(a){return '<div class="c"><b>'+e(a.shop_name)+'</b> ('+e(a.status||'pending')+')<br>'+e(a.contact_name)+' - '+e(a.contact_email)+'<br>'+e([a.city,a.state,a.shop_type,a.est_pieces].filter(Boolean).join(' · '))+'<p>'+e(a.about)+'</p>'+((a.status||'pending')==='pending'?'<button data-a="'+a.id+'" data-f="0">Approve</button> <button data-a="'+a.id+'" data-f="1">Approve as founding</button>':'')+'<div></div></div>'}).join('')||'None';
+Array.prototype.forEach.call(document.querySelectorAll('[data-a]'),function(b){b.onclick=function(){ap(b.dataset.a,b.dataset.f==='1',b.parentNode.lastChild)}})}
+async function qc(){var el=document.getElementById('r');el.textContent='Working...';
+var r=await fetch('/api/shop-apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shop_name:document.getElementById('n').value,contact_name:document.getElementById('p').value,contact_email:document.getElementById('e').value,attested:true})});var j=await r.json();if(!r.ok){el.textContent=j.error;return}
+var l=await (await fetch('/admin/shop-applications',{headers:H})).json();var a=l.applications.filter(function(x){return x.contact_email===document.getElementById('e').value.trim()&&(x.status||'pending')==='pending'})[0];
+if(!a){el.textContent='Not found';return}ap(a.id,document.getElementById('f').checked,el)}
+load();
+</script></body></html>`);
+});
 // Shop self-service profile (token = the shop's seller session token)
 function shopFromToken(req) {
   const token = req.headers['x-seller-token'] || req.query.token || (req.body && req.body.token);
