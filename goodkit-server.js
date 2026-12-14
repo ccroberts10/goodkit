@@ -3051,10 +3051,10 @@ app.get('/listing/:idslug', (req, res) => {
     const photos = JSON.parse(listing.photos || '[]');
     const price  = (listing.price / 100).toFixed(2);
     const photo  = photos[0] ? `${SITE_URL}${photos[0]}` : `${SITE_URL}/icon-512.png`;
-    const title  = `${listing.title} — Heirloom`;
+    const title  = `${listing.title} | Heirloom Trades`;
     const desc   = listing.description
       ? listing.description.slice(0, 160)
-      : `Used ${listing.category} for $${price}. ${listing.condition} condition. Buy on Heirloom, the cycling gear marketplace.`;
+      : `${listing.category} for $${price}. ${listing.condition} condition. Buy on Heirloom Trades, a Native American art resale marketplace with reviewed listings and insured shipping.`;
     const keywords = [listing.title, listing.category, listing.condition, ...(listing.keywords || '').split(',').map(k => k.trim()).filter(Boolean)].join(', ');
     const canonicalUrl = `${SITE_URL}/listing/${listing.id}-${slugify(listing.title)}`;
 
@@ -3153,7 +3153,8 @@ app.get('/listing/:idslug', (req, res) => {
   <a class="nav-logo" href="${SITE_URL}">heirloom<span>.</span></a>
   <div style="display:flex;gap:8px;align-items:center;">
     <a href="${SITE_URL}/about" style="color:#aaa;text-decoration:none;font-size:13px;">About</a>
-    <a class="nav-cta" href="${SITE_URL}/marketplace">Shop All Gear</a>
+    <a href="${SITE_URL}/blog" style="color:#aaa;text-decoration:none;font-size:13px;">Journal</a>
+    <a class="nav-cta" href="${SITE_URL}/marketplace">Shop the collection</a>
   </div>
 </nav>
 <div class="container">
@@ -3177,7 +3178,7 @@ app.get('/listing/:idslug', (req, res) => {
       </div>
       <div class="cta-bar">
         <a class="cta-btn" href="${SITE_URL}/marketplace#${listing.id}">Buy on Heirloom →</a>
-        <div class="cta-sub">Secure checkout · Shippo-powered shipping · Seller keeps 85%</div>
+        <div class="cta-sub">Secure checkout · Insured shipping · Maker and provenance details are seller-stated</div>
       </div>
       ${(() => { const g = CATEGORY_GROUPS.find(g => g.cats.includes(listing.category)); return g ? `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #1a1a1a;font-size:12px;color:#555;">Browse more <a href="${SITE_URL}/gear/${g.slug}" style="color:#C8613F;text-decoration:none;">${g.label}</a> for sale on Heirloom</div>` : ''; })()}
       ${keywords ? `<div class="section-label" style="margin-top:28px">Tags</div><div class="keywords-list">${keywords}</div>` : ''}
@@ -3235,18 +3236,20 @@ app.get('/gear/:categorySlug', (req, res) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Used ${group.label} for Sale — Heirloom Cycling Marketplace</title>
-  <meta name="description" content="${group.desc} Shop peer-to-peer on Heirloom — free shipping, easy returns.">
+  <title>${group.label} for Sale | Native American Art Resale | Heirloom Trades</title>
+  <meta name="description" content="${group.desc} Reviewed listings with seller-stated maker details and insured shipping on Heirloom Trades.">
   <link rel="canonical" href="${canonicalUrl}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Used ${group.label} for Sale — Heirloom">
+  <meta property="og:title" content="${group.label} for Sale | Heirloom Trades">
   <meta property="og:description" content="${group.desc}">
+  <meta property="og:image" content="${SITE_URL}/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
   <meta property="og:url" content="${canonicalUrl}">
   <meta property="og:site_name" content="Heirloom">
   <script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: `Used ${group.label} for Sale`,
+    name: `${group.label} for Sale`,
     description: group.desc,
     url: canonicalUrl,
     breadcrumb: {
@@ -3296,22 +3299,33 @@ app.get('/gear/:categorySlug', (req, res) => {
 <body>
 <nav class="nav">
   <a class="nav-logo" href="${SITE_URL}">heirloom<span>.</span></a>
-  <a class="nav-cta" href="${SITE_URL}/marketplace">Shop All Gear</a>
+  <a class="nav-cta" href="${SITE_URL}/marketplace">Shop the collection</a>
 </nav>
 <div class="hero">
-  <h1>Used ${group.label} for Sale</h1>
+  <h1>${group.label} for Sale</h1>
   <p>${group.desc}</p>
   <div class="cats">${group.cats.map(c => `<span class="cat-tag">${c}</span>`).join('')}</div>
 </div>
 <div class="container">
   <div class="count">${listings.length} listing${listings.length !== 1 ? 's' : ''} available</div>
-  ${listings.length ? `<div class="grid">${listingCards}</div>` : '<div class="empty"><h2>No listings yet in this category</h2><p>Check back soon or <a href="/sell" style="color:#C8613F">list your gear</a>.</p></div>'}
+  ${listings.length ? `<div class="grid">${listingCards}</div>` : '<div class="empty"><h2>No listings yet in this category</h2><p>Check back soon or <a href="/sell-your-gear" style="color:#C8613F">consign a piece</a>.</p></div>'}
 </div>
 <div class="other-cats">
   <h2>Browse Other Categories</h2>
   <div class="cat-links">${CATEGORY_GROUPS.filter(g => g.slug !== group.slug).map(g => `<a class="cat-link" href="${SITE_URL}/gear/${g.slug}">${g.label}</a>`).join('')}</div>
 </div>
-<footer>© Heirloom · <a href="${SITE_URL}/marketplace" style="color:#C8613F">Marketplace</a> · <a href="${SITE_URL}/sell" style="color:#C8613F">Sell Your Gear</a></footer>
+<div class="other-cats">
+  <h2>Guides</h2>
+  <div class="cat-links">${[
+    ['types-of-native-american-art','Types of Native American art'],
+    ['how-native-american-art-is-priced','How it is priced'],
+    ['buying-native-american-art-legally','Buying legally'],
+    ['how-to-buy-native-american-pottery','Buying pottery'],
+    ['how-to-buy-a-navajo-rug','Buying a rug'],
+    ['native-american-jewelry-guide','Jewelry guide']
+  ].map(([s,t]) => `<a class="cat-link" href="${SITE_URL}/blog/${s}">${t}</a>`).join('')}</div>
+</div>
+<footer>© Heirloom Trades · <a href="${SITE_URL}/marketplace" style="color:#C8613F">Collection</a> · <a href="${SITE_URL}/blog" style="color:#C8613F">Journal</a> · <a href="${SITE_URL}/sell-your-gear" style="color:#C8613F">Consign a piece</a></footer>
 </body>
 </html>`);
 });
