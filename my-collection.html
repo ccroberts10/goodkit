@@ -195,10 +195,10 @@ async function saveItem(){var f=$('ef');if(!$('title').value.trim()){throw new E
 $('ef').onsubmit=async function(e){e.preventDefault();say('em','Saving...');$('es').disabled=true;try{await saveItem();$('ed').style.display='none'}catch(x){say('em',x.message,1)}$('es').disabled=false};
 $('edel').onclick=async function(){if(!editing||!confirm('Delete this piece?'))return;try{await api('DELETE','/api/collector/items/'+editing.id);$('ed').style.display='none';await load(true)}catch(x){say('em',x.message,1)}};
 $('ai').onclick=async function(){var f=$('ef');if($('description').value.trim()&&!confirm('Replace the current description with an AI draft?'))return;
-  say('em','Saving, then drafting...');$('ai').disabled=true;
+  $('aih').textContent='Saving, then drafting. This takes a few seconds...';$('ai').disabled=true;
   try{var it=await saveItem();var r=await api('POST','/api/collector/describe',{title:$('title').value,category:$('category').value,maker_name:$('maker_name').value,tribe_affiliation:$('tribe_affiliation').value,year_made:$('year_made').value,materials:$('materials').value,dimensions:$('dimensions').value,condition:$('condition').value,provenance:$('provenance').value,photos:it.photos});
     $('description').value=r.description;if(!$('design').value)$('design').value=r.design;
-    $('aih').innerHTML='Draft ready'+(r.type?' (appears: '+esc(r.type)+')':'')+'. Check and edit it before saving.'+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'');say('em','')}catch(x){say('em',x.message,1)}$('ai').disabled=false};
+    $('aih').innerHTML='Draft ready'+(r.type?' (appears: '+esc(r.type)+')':'')+'. Check and edit it before saving.'+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'');say('em','')}catch(x){$('aih').textContent='Could not draft: '+x.message}$('ai').disabled=false};
 
 $('prt').onclick=function(){var its=colItems();if(!its.length){alert('Add a piece first.');return}
   $('plist').innerHTML=its.map(function(i){return '<label class="ck"><input type="checkbox" class="pk" value="'+i.id+'" checked><span>'+esc(i.title)+'</span></label>'}).join('');$('pm2').style.display=''};

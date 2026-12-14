@@ -4584,10 +4584,11 @@ Write JSON only, with these keys:
 Rules: Do not say a piece is authentic, genuine, handmade by a named artist, or valuable. Do not give prices. Do not invent a maker, tribe, date or provenance. If photos are unclear, say what cannot be determined. No hype words. Return valid JSON and nothing else.`;
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 700, messages: [{ role: 'user', content: [...images, { type: 'text', text: prompt }] }] })
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 700, messages: [{ role: 'user', content: [...images, { type: 'text', text: prompt }] }] })
     });
     const data = await r.json();
-    const txt = data.content && data.content[0] && data.content[0].text || '';
+    if (!r.ok) console.error('describe API error', r.status, JSON.stringify(data).slice(0, 300));
+    const txt = (data.content || []).filter(x => x.type === 'text').map(x => x.text).join('') || '';
     const m = txt.match(/\{[\s\S]*\}/);
     if (!m) return res.status(502).json({ error: 'Could not draft a description. Please try again.' });
     const j = JSON.parse(m[0]);
