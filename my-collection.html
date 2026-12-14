@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Collection | Heirloom Trades</title>
+<meta name="description" content="Build your Native American art collection: photos, AI-drafted descriptions, printable labels, and the choice to keep it private or share it.">
+<meta name="robots" content="noindex"><link rel="canonical" href="https://heirloomtrades.com/my-collection">
+<meta name="theme-color" content="#2A2724">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Heirloom Trades"><meta property="og:title" content="My Collection"><meta property="og:description" content="Catalog your collection."><meta property="og:url" content="https://heirloomtrades.com/my-collection"><meta property="og:image" content="https://heirloomtrades.com/og-image.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Italiana&display=swap">
+<link rel="stylesheet" href="/blog/blog.css">
+<style>
+input,select,textarea{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--tx);font:inherit;font-size:16px;padding:12px 13px;border-radius:0}
+textarea{min-height:120px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--sand)}
+label{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--sand);display:block;margin-bottom:6px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.bar .btn,.btn.sm{padding:10px 16px;font-size:13px;cursor:pointer;font-family:inherit;margin:0}
+.panel{border:1px solid var(--line);background:var(--bg2);padding:16px;margin:16px 0;display:grid;gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin:18px 0 40px}
+.it{border:1px solid var(--line);background:var(--bg2)}
+.it .im{aspect-ratio:4/3;background:#1d1a17;overflow:hidden}.it .im img{width:100%;height:100%;object-fit:cover;display:block}
+.it .bd{padding:12px 14px 14px;font-family:system-ui,sans-serif;font-size:14px}.it .tt{font-family:inherit;font-size:16px;margin-bottom:4px}.it .mt{color:var(--mut);font-size:12.5px;margin-bottom:10px}
+.tag{display:inline-block;border:1px solid var(--line);font-size:10px;letter-spacing:.2em;text-transform:uppercase;padding:2px 7px;margin-left:6px;color:var(--mut)}
+.hint{font-size:13px;color:var(--mut);margin-top:5px;font-family:system-ui,sans-serif}
+.msg{font-size:15px;margin-top:8px;min-height:20px}.err{color:#E0A18A}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;overflow:auto;padding:14px}
+.modal>div{max-width:760px;margin:0 auto;background:var(--bg);border:1px solid var(--line);padding:18px;display:grid;gap:14px}
+.modal h2{font-family:var(--disp);font-weight:400;font-size:28px;margin:0}
+fieldset{border:1px solid var(--line);padding:14px;display:grid;gap:14px;margin:0}legend{font-family:var(--disp);font-size:20px;padding:0 6px}
+.ph{display:flex;flex-wrap:wrap;gap:8px}.ph div{position:relative}.ph img{height:76px;display:block}.ph button{position:absolute;top:0;right:0;background:#000b;color:#fff;border:0;cursor:pointer;width:24px;height:24px}
+.ck{display:flex;gap:10px;align-items:flex-start;font-size:15px;letter-spacing:0;text-transform:none;color:var(--tx)}.ck input{width:auto;margin-top:4px}
+.share{word-break:break-all;font-family:system-ui,sans-serif;font-size:14px}
+#printArea{display:none}
+@media print{
+ body>*:not(#printArea){display:none!important}
+ body{background:#fff!important}
+ #printArea{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;color:#111;font-family:Georgia,serif}
+ .lbl{break-inside:avoid;border:1px dashed #888;padding:12px 14px;font-size:11.5pt;line-height:1.4;background:#fff}
+ .lbl h3{font-size:15pt;margin:0 0 2px;font-weight:600}.lbl .sub{font-size:10pt;color:#444;margin-bottom:8px;font-style:italic}
+ .lbl .r{display:flex;gap:8px;margin:2px 0}.lbl .r b{flex:0 0 28%;font-weight:600}.lbl .ft{margin-top:8px;font-size:8pt;color:#666}
+}
+</style>
+</head>
+<body>
+<header class="bn"><a class="lg" href="/" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a><nav aria-label="Main"><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a></nav></header>
+<main><div class="wrap">
+<div id="login">
+<div class="ahead"><div class="eyebrow">My Collection</div><h1>Catalog the art you own</h1><p class="dek">Add your pieces with photos, let AI draft the descriptions, print museum-style labels, and keep it private or share it so other collectors can comment. Sign in with your email. No password.</p></div>
+<article class="art"><form id="lf" style="display:grid;gap:14px;max-width:420px"><div><label for="le">Your email</label><input id="le" type="email" autocomplete="email" required></div><div><button class="btn fill" type="submit" style="cursor:pointer;margin:0">Email me a sign-in link</button><div class="msg" id="lm"></div></div></form>
+<p class="hint">Details are the owner's own. Heirloom does not certify authenticity or value. Collections are private until you choose to share them.</p></article>
+</div>
+
+<div id="app" style="display:none">
+<div class="ahead"><div class="eyebrow">My Collection</div><h1 id="cn">My Collection</h1></div>
+<div class="panel" id="prof"><div class="row"><div><label for="pn">Name to show publicly</label><input id="pn" maxlength="60" placeholder="First name or a handle"></div><div><label for="pb">About you (optional)</label><input id="pb" maxlength="400"></div></div><div><button class="btn sm" id="ps">Save profile</button> <span class="msg" id="pm"></span></div></div>
+
+<div class="bar"><select id="csel" style="max-width:260px"></select><button class="btn sm" id="newcol">New collection</button><button class="btn sm" id="addit">Add a piece</button><button class="btn sm" id="prt">Print labels</button><button class="btn sm" id="out">Sign out</button></div>
+
+<div class="panel" id="cpanel"><div class="row"><div><label for="cname">Collection name</label><input id="cname" maxlength="80"></div><div><label for="cdesc">Description</label><input id="cdesc" maxlength="600"></div></div>
+<div class="bar" style="margin:0"><button class="btn sm" id="csave">Save</button><button class="btn sm fill" id="vis"></button><button class="btn sm" id="cdel">Delete collection</button></div>
+<div id="shareLine" class="share"></div><div class="msg" id="cm"></div></div>
+
+<div class="grid" id="items"></div>
+<p class="hint">Estimated value and private notes are only ever visible to you. Hidden pieces never appear in a shared collection.</p>
+</div>
+</div></main>
+
+<div class="modal" id="ed" style="display:none"><div>
+<h2 id="edt">Add a piece</h2>
+<form id="ef" novalidate style="display:grid;gap:14px">
+<fieldset><legend>The piece</legend>
+<div><label for="title">Title</label><input id="title" name="title" maxlength="140" required></div>
+<div class="row"><div><label for="category">Category</label><select id="category" name="category"><option value="">Select</option><option>Acoma Pottery</option><option>Hopi Pottery</option><option>Santa Clara Pottery</option><option>San Ildefonso Pottery</option><option>Zuni Pottery</option><option>Micaceous Pottery</option><option>Other Pueblo Pottery</option><option>Navajo Pottery</option><option>Bracelets &amp; Cuffs</option><option>Rings</option><option>Necklaces</option><option>Earrings</option><option>Zuni Inlay &amp; Needlepoint</option><option>Heishi &amp; Beadwork Jewelry</option><option>Concho Belts &amp; Buckles</option><option>Navajo Rugs</option><option>Navajo Weavings</option><option>Blankets &amp; Textiles</option><option>Baskets</option><option>Katsina Carvings</option><option>Fetishes &amp; Carvings</option><option>Paintings</option><option>Prints &amp; Drawings</option><option>Beadwork</option><option>Other</option></select></div><div><label for="condition">Condition</label><select id="condition" name="condition"><option value="">Select</option><option>Excellent</option><option>Good</option><option>Fair</option></select></div></div>
+<div><label for="photos">Add photos</label><input id="photos" name="photos" type="file" accept="image/*" multiple><div class="hint">Front, back, base or signature, and any damage. Up to 8 per piece.</div><div class="ph" id="ephotos"></div></div>
+</fieldset>
+<fieldset><legend>What you know</legend>
+<div class="row"><div><label for="maker_name">Maker</label><input id="maker_name" name="maker_name" maxlength="120"></div><div><label for="tribe_affiliation">Tribe or pueblo</label><input id="tribe_affiliation" name="tribe_affiliation" maxlength="120"></div></div>
+<div class="row"><div><label for="year_made">Year or era</label><input id="year_made" name="year_made" maxlength="40"></div><div><label for="dimensions">Dimensions</label><input id="dimensions" name="dimensions" maxlength="120"></div></div>
+<div><label for="materials">Materials</label><input id="materials" name="materials" maxlength="300"></div>
+<div><label for="provenance">Where it came from</label><input id="provenance" name="provenance" maxlength="300" placeholder="Inherited, bought at a trading post in 1978, gift from a friend"></div>
+</fieldset>
+<fieldset><legend>Description</legend>
+<div><button type="button" class="btn sm" id="ai">Draft with AI</button><div class="hint" id="aih">AI looks at your photos and the details above. It does not identify makers or confirm authenticity. Check and edit the draft.</div></div>
+<div><label for="description">Description</label><textarea id="description" name="description" maxlength="3000"></textarea></div>
+<div><label for="design">Design</label><input id="design" name="design" maxlength="300" placeholder="Black-on-white fine-line geometric bands"></div>
+</fieldset>
+<fieldset><legend>Record</legend>
+<div><label for="rec_basis">How do you know who made it?</label><select id="rec_basis" name="rec_basis"><option value="">Not sure or not applicable</option><option value="signed">Signed or hallmarked by the maker</option><option value="paperwork">Paperwork names the maker</option><option value="bought_from_maker">Bought directly from the maker</option><option value="dealer">Dealer or gallery attribution</option><option value="family">Family history only</option><option value="unknown">Maker unknown</option></select></div>
+<div class="row"><div><label for="rec_signature">Signature or mark</label><input id="rec_signature" name="rec_signature" maxlength="120"></div><div><label for="rec_method">How it was made</label><input id="rec_method" name="rec_method" maxlength="120"></div></div>
+<div class="row"><div><label for="rec_paperwork">Paperwork</label><select id="rec_paperwork" name="rec_paperwork"><option value="">Not stated</option><option value="none">None</option><option value="receipt">Receipt or invoice</option><option value="appraisal">Appraisal</option><option value="tag_catalog">Gallery tag or catalog</option><option value="certificate">Certificate or letter</option><option value="multiple">More than one document</option></select></div><div><label for="rec_repairs">Repairs or restoration</label><select id="rec_repairs" name="rec_repairs"><option value="">Not stated</option><option value="none">None that I know of</option><option value="yes">Yes</option></select></div></div>
+<div id="rrw" style="display:none"><label for="rec_repair_note">Describe the repair</label><input id="rec_repair_note" name="rec_repair_note" maxlength="200"></div>
+</fieldset>
+<fieldset><legend>Private to you</legend>
+<div class="row"><div><label for="est_value">Estimated value</label><input id="est_value" name="est_value" maxlength="60" placeholder="$200 to $400"></div><div><label for="notes">Private notes</label><input id="notes" name="notes" maxlength="2000"></div></div>
+<label class="ck"><input type="checkbox" name="hidden" value="1" id="hidden"><span>Hide this piece from the shared collection</span></label>
+</fieldset>
+<div class="bar" style="margin:0"><button class="btn fill sm" type="submit" id="es">Save piece</button><button class="btn sm" type="button" id="ec">Cancel</button><button class="btn sm" type="button" id="edel" style="display:none">Delete</button></div>
+<div class="msg" id="em"></div>
+</form></div></div>
+
+<div class="modal" id="pm2" style="display:none"><div>
+<h2>Print labels</h2><p class="hint">Choose the pieces. Each label prints on its own card with cut lines. Use your browser's Print, then "Save as PDF" if you want a file.</p>
+<div id="plist" style="display:grid;gap:8px"></div>
+<label class="ck"><input type="checkbox" id="pval"><span>Include estimated value on labels</span></label>
+<label class="ck"><input type="checkbox" id="pprov" checked><span>Include where it came from</span></label>
+<div class="bar" style="margin:0"><button class="btn fill sm" id="pgo">Print</button><button class="btn sm" id="pcl">Close</button></div>
+</div></div>
+<div id="printArea"></div>
+<footer class="bf"><img src="/logo-monogram.svg" alt="Heirloom Trades"><div class="l"><a href="/">Home</a><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div><small>&copy; 2026 Heirloom Trades</small></footer>
+<script>
+(function(){
+var TOK=null,S=null,cur=null,editing=null;
+try{TOK=localStorage.getItem('hl_collector')}catch(e){}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function say(id,t,bad){var e=$(id);e.textContent=t||'';e.className='msg'+(bad?' err':'')}
+async function api(m,u,b,form){
+  var o={method:m,headers:{}};if(TOK)o.headers.Authorization='Bearer '+TOK;
+  if(b){if(form)o.body=b;else{o.headers['Content-Type']='application/json';o.body=JSON.stringify(b)}}
+  var r=await fetch(u,o),j={};try{j=await r.json()}catch(e){}
+  if(r.status===401&&TOK&&u.indexOf('/verify')<0){signout(true)}
+  if(!r.ok)throw new Error(j.error||'Something went wrong.');return j}
+function show(app){$('login').style.display=app?'none':'';$('app').style.display=app?'':'none'}
+function signout(silent){try{localStorage.removeItem('hl_collector')}catch(e){}TOK=null;show(false);if(!silent)location.href='/my-collection'}
+$('out').onclick=function(){signout()};
+$('lf').onsubmit=async function(e){e.preventDefault();say('lm','Sending...');
+  try{var q=new URLSearchParams(location.search);await api('POST','/api/collector/login',{email:$('le').value,next:q.get('next')||'/my-collection'});say('lm','Check your email for the sign-in link. It works once and expires in 30 minutes.')}catch(x){say('lm',x.message,1)}};
+async function boot(){
+  var q=new URLSearchParams(location.search),t=q.get('t');
+  if(t){try{var v=await api('POST','/api/collector/verify',{token:t});TOK=v.session;try{localStorage.setItem('hl_collector',TOK)}catch(e){}
+    if(v.next&&v.next!=='/my-collection'){location.replace(v.next);return}history.replaceState(null,'','/my-collection')}catch(x){show(false);say('lm',x.message,1);return}}
+  if(!TOK){show(false);return}
+  try{await load()}catch(x){show(false)}}
+async function load(keep){S=await api('GET','/api/collector/me');show(true);
+  $('pn').value=S.me.display_name||'';$('pb').value=S.me.bio||'';
+  var id=keep&&cur?cur.id:(cur&&S.collections.some(function(c){return c.id===cur.id})?cur.id:S.collections[0].id);
+  cur=S.collections.filter(function(c){return c.id===id})[0]||S.collections[0];
+  $('csel').innerHTML=S.collections.map(function(c){return '<option value="'+c.id+'"'+(c.id===cur.id?' selected':'')+'>'+esc(c.name)+'</option>'}).join('');
+  render()}
+function colItems(){return S.items.filter(function(i){return i.collection_id===cur.id})}
+function render(){
+  $('cn').textContent=cur.name;$('cname').value=cur.name;$('cdesc').value=cur.description||'';
+  var pub=cur.visibility==='public';$('vis').textContent=pub?'Shared. Make private':'Private. Share this collection';
+  $('shareLine').innerHTML=pub?'Public link: <a href="'+S.site+'/c/'+esc(cur.slug)+'" target="_blank">'+S.site+'/c/'+esc(cur.slug)+'</a> <button class="btn sm" id="cp" style="margin-left:8px">Copy</button>':'Only you can see this collection.';
+  var cp=$('cp');if(cp)cp.onclick=function(){try{navigator.clipboard.writeText(S.site+'/c/'+cur.slug);cp.textContent='Copied'}catch(e){}};
+  var its=colItems();
+  $('items').innerHTML=its.length?its.map(function(i){return '<div class="it"><div class="im">'+(i.photos[0]?'<img src="'+esc(i.photos[0])+'" alt="">':'')+'</div><div class="bd"><div class="tt">'+esc(i.title)+(i.hidden?'<span class="tag">Hidden</span>':'')+'</div><div class="mt">'+esc([i.category,i.maker_name].filter(Boolean).join(' · '))+'</div><button class="btn sm" data-e="'+i.id+'">Edit</button></div></div>'}).join(''):'<p class="dek" style="grid-column:1/-1">No pieces yet. Tap Add a piece to start.</p>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-e]'),function(b){b.onclick=function(){openEd(S.items.filter(function(i){return i.id===b.dataset.e})[0])}})}
+$('csel').onchange=function(){cur=S.collections.filter(function(c){return c.id===$('csel').value})[0];render()};
+$('ps').onclick=async function(){try{await api('PUT','/api/collector/profile',{display_name:$('pn').value,bio:$('pb').value});say('pm','Saved')}catch(x){say('pm',x.message,1)}};
+$('newcol').onclick=async function(){var n=prompt('Name your new collection');if(!n)return;try{var r=await api('POST','/api/collector/collections',{name:n});cur={id:r.id};await load(true)}catch(x){alert(x.message)}};
+$('csave').onclick=async function(){try{await api('PUT','/api/collector/collections/'+cur.id,{name:$('cname').value,description:$('cdesc').value});say('cm','Saved');await load(true)}catch(x){say('cm',x.message,1)}};
+$('vis').onclick=async function(){var to=cur.visibility==='public'?'private':'public';
+  if(to==='public'&&!confirm('Share this collection publicly? Anyone can view it and signed-in members can comment. Hidden pieces stay hidden. Estimated value and private notes are never shown.'))return;
+  try{await api('PUT','/api/collector/collections/'+cur.id,{visibility:to});say('cm',to==='public'?'Shared. Copy the link to send it.':'Now private.');await load(true)}catch(x){say('cm',x.message,1)}};
+$('cdel').onclick=async function(){if(!confirm('Delete this collection and all its pieces? This cannot be undone.'))return;try{await api('DELETE','/api/collector/collections/'+cur.id);cur=null;await load()}catch(x){say('cm',x.message,1)}};
+
+function fillForm(i){var f=$('ef');['title','category','condition','maker_name','tribe_affiliation','year_made','dimensions','materials','provenance','description','design','est_value','notes'].forEach(function(k){$(k).value=i?(i[k]||''):''});
+  var r=i?i.record||{}:{};$('rec_basis').value=r.basis||'';$('rec_signature').value=r.signature||'';$('rec_method').value=r.method||'';$('rec_paperwork').value=r.paperwork||'';$('rec_repairs').value=r.repairs||'';$('rec_repair_note').value=r.repair_note||'';
+  $('rrw').style.display=$('rec_repairs').value==='yes'?'':'none';$('hidden').checked=!!(i&&i.hidden);$('photos').value=''}
+var removed=[];
+function drawPhotos(){var ph=editing?editing.photos.filter(function(p){return removed.indexOf(p)<0}):[];$('ephotos').innerHTML=ph.map(function(p){return '<div><img src="'+esc(p)+'" alt=""><button type="button" data-r="'+esc(p)+'">&times;</button></div>'}).join('');
+  Array.prototype.forEach.call($('ephotos').querySelectorAll('[data-r]'),function(b){b.onclick=function(){removed.push(b.dataset.r);drawPhotos()}})}
+function openEd(i){editing=i||null;removed=[];fillForm(i);drawPhotos();$('edt').textContent=i?'Edit piece':'Add a piece';$('edel').style.display=i?'':'none';say('em','');$('ed').style.display='';window.scrollTo(0,0)}
+$('addit').onclick=function(){openEd(null)};$('ec').onclick=function(){$('ed').style.display='none'};
+$('rec_repairs').onchange=function(){$('rrw').style.display=this.value==='yes'?'':'none'};
+async function saveItem(){var f=$('ef');if(!$('title').value.trim()){throw new Error('Please add a title.')}
+  var fd=new FormData(f);fd.delete('hidden');if($('hidden').checked)fd.append('hidden','1');
+  if(!editing){if(!$('photos').files.length)throw new Error('Please add at least one photo.');fd.append('collection_id',cur.id)}else fd.append('remove_photos',JSON.stringify(removed));
+  var r=await api(editing?'PUT':'POST',editing?'/api/collector/items/'+editing.id:'/api/collector/items',fd,true);
+  var id=editing?editing.id:r.id;await load(true);editing=S.items.filter(function(i){return i.id===id})[0];removed=[];$('photos').value='';drawPhotos();$('edt').textContent='Edit piece';$('edel').style.display='';return editing}
+$('ef').onsubmit=async function(e){e.preventDefault();say('em','Saving...');$('es').disabled=true;try{await saveItem();$('ed').style.display='none'}catch(x){say('em',x.message,1)}$('es').disabled=false};
+$('edel').onclick=async function(){if(!editing||!confirm('Delete this piece?'))return;try{await api('DELETE','/api/collector/items/'+editing.id);$('ed').style.display='none';await load(true)}catch(x){say('em',x.message,1)}};
+$('ai').onclick=async function(){var f=$('ef');if($('description').value.trim()&&!confirm('Replace the current description with an AI draft?'))return;
+  say('em','Saving, then drafting...');$('ai').disabled=true;
+  try{var it=await saveItem();var r=await api('POST','/api/collector/describe',{title:$('title').value,category:$('category').value,maker_name:$('maker_name').value,tribe_affiliation:$('tribe_affiliation').value,year_made:$('year_made').value,materials:$('materials').value,dimensions:$('dimensions').value,condition:$('condition').value,provenance:$('provenance').value,photos:it.photos});
+    $('description').value=r.description;if(!$('design').value)$('design').value=r.design;
+    $('aih').innerHTML='Draft ready'+(r.type?' (appears: '+esc(r.type)+')':'')+'. Check and edit it before saving.'+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'');say('em','')}catch(x){say('em',x.message,1)}$('ai').disabled=false};
+
+$('prt').onclick=function(){var its=colItems();if(!its.length){alert('Add a piece first.');return}
+  $('plist').innerHTML=its.map(function(i){return '<label class="ck"><input type="checkbox" class="pk" value="'+i.id+'" checked><span>'+esc(i.title)+'</span></label>'}).join('');$('pm2').style.display=''};
+$('pcl').onclick=function(){$('pm2').style.display='none'};
+$('pgo').onclick=function(){var ids=Array.prototype.map.call(document.querySelectorAll('.pk:checked'),function(c){return c.value});if(!ids.length)return;
+  var val=$('pval').checked,prov=$('pprov').checked;
+  $('printArea').innerHTML=ids.map(function(id){var i=S.items.filter(function(x){return x.id===id})[0],r=i.record||{};
+    function row(k,v){return v?'<div class="r"><b>'+k+'</b><span>'+esc(v)+'</span></div>':''}
+    var sub=[i.maker_name,i.tribe_affiliation].filter(Boolean).join(' \u00b7 ');
+    return '<div class="lbl"><h3>'+esc(i.title)+'</h3>'+(sub?'<div class="sub">'+esc(sub)+'</div>':'')+row('Type',i.category)+row('Year',i.year_made)+row('Materials',i.materials)+row('Design',i.design)+row('Size',i.dimensions)+row('Signature',r.signature)+row('Condition',i.condition)+(prov?row('Provenance',i.provenance):'')+(val?row('Est. value',i.est_value):'')+((i.description)?'<div class="r" style="margin-top:6px"><span>'+esc(i.description)+'</span></div>':'')+'<div class="ft">As stated by the owner. Not a certification of authenticity.</div></div>'}).join('');
+  $('pm2').style.display='none';setTimeout(function(){window.print()},150)};
+boot();
+})();
+</script>
+</body>
+</html>

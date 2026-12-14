@@ -3663,6 +3663,8 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: `${SITE_URL}/wanted`, priority: '0.6', changefreq: 'monthly' },
       { loc: `${SITE_URL}/stories`, priority: '0.6', changefreq: 'weekly' },
       { loc: `${SITE_URL}/share-art`, priority: '0.6', changefreq: 'monthly' },
+      { loc: `${SITE_URL}/collections`, priority: '0.6', changefreq: 'weekly' },
+      ...db.prepare("SELECT slug FROM collections WHERE visibility='public'").all().map(r => ({ loc: `${SITE_URL}/c/${r.slug}`, priority: '0.5', changefreq: 'weekly' })),
       ...db.prepare("SELECT slug FROM art_stories WHERE status='approved'").all().map(r => ({ loc: `${SITE_URL}/stories/${r.slug}`, priority: '0.5', changefreq: 'monthly' })),
       ...db.prepare("SELECT slug FROM shop_accounts WHERE COALESCE(status,'active')='active'").all().map(s => ({ loc: `${SITE_URL}/shop/${s.slug}`, priority: '0.7', changefreq: 'daily' })),
       ...BLOG_POSTS.map(p => ({ loc: `${SITE_URL}/blog/${p.slug}`, lastmod: p.date, priority: '0.7', changefreq: 'monthly' })),
@@ -4157,7 +4159,7 @@ function shopShell({ title, desc, url, body, ld, image }) {
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Italiana&display=swap"><link rel="stylesheet" href="/blog/blog.css">
 <style>.sh-top{padding:clamp(40px,6vw,80px) 0 24px}.sh-top .bio{max-width:44em;color:var(--mut)}.badge2{display:inline-block;border:1px solid var(--sand);color:var(--sand);font-size:10.5px;letter-spacing:.28em;text-transform:uppercase;padding:6px 12px;margin-bottom:16px}.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:clamp(14px,2vw,24px);padding:8px 0 clamp(40px,6vw,72px)}.pc{display:block;border:1px solid var(--line);background:var(--bg2);color:var(--tx);border-bottom:1px solid var(--line)}.pc:hover{border-color:var(--sand);color:var(--tx)}.pc .im{aspect-ratio:4/3;background:#1d1a17;overflow:hidden}.pc .im img{width:100%;height:100%;object-fit:cover;display:block}.pc .bd{padding:14px 16px 18px}.pc .tt{font-size:16px;line-height:1.35;margin-bottom:6px}.pc .mt{font-size:12.5px;color:var(--mut);margin-bottom:8px}.pc .pr{font-family:var(--disp);font-size:22px;color:var(--sand)}.pnote{font-size:14px;color:var(--mut);padding-bottom:40px}</style>
 ${ld ? `<script type="application/ld+json">${ld}</script>` : ''}</head><body>
-<header class="bn"><a class="lg" href="/" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a><nav aria-label="Main"><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/stories">Stories</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a></nav></header>
+<header class="bn"><a class="lg" href="/" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a><nav aria-label="Main"><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/stories">Stories</a><a href="/collections">Collections</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a></nav></header>
 <main>${body}</main>
 <footer class="bf"><img src="/logo-monogram.svg" alt="Heirloom Trades"><div class="l"><a href="/">Home</a><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/for-shops">For shops</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div><small>&copy; 2026 Heirloom Trades</small></footer></body></html>`;
 }
@@ -4303,6 +4305,313 @@ app.post('/admin/stories/:id/:action', (req, res) => {
   }
   if (req.params.action === 'reject') { db.prepare("UPDATE art_stories SET status='rejected' WHERE id=?").run(s.id); return res.json({ ok: true }); }
   res.status(400).json({ error: 'Unknown action' });
+});
+
+// ── MY COLLECTION (collectors, shareable collections, comments) ──────────────
+db.exec(`CREATE TABLE IF NOT EXISTS collectors (email TEXT PRIMARY KEY, display_name TEXT, bio TEXT, created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS collector_sessions (token TEXT PRIMARY KEY, email TEXT, kind TEXT, next_url TEXT, expires_at TEXT, used INTEGER DEFAULT 0, created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS collections (id TEXT PRIMARY KEY, owner_email TEXT, name TEXT, slug TEXT, description TEXT, visibility TEXT DEFAULT 'private', created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS collection_items (id TEXT PRIMARY KEY, collection_id TEXT, owner_email TEXT, slug TEXT, title TEXT, category TEXT, description TEXT, design TEXT, condition TEXT, maker_name TEXT, tribe_affiliation TEXT, year_made TEXT, materials TEXT, dimensions TEXT, provenance TEXT, record TEXT, photos TEXT, est_value TEXT, notes TEXT, hidden INTEGER DEFAULT 0, created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS collection_comments (id TEXT PRIMARY KEY, target_type TEXT, target_id TEXT, collection_id TEXT, author_email TEXT, author_name TEXT, body TEXT, status TEXT DEFAULT 'visible', created_at TEXT DEFAULT (datetime('now')))`);
+const collectorLoginLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many sign-in requests. Try again later.' } });
+const commentLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'You are commenting too fast. Try again later.' } });
+const cclip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+const safeNext = n => (typeof n === 'string' && /^\/[A-Za-z0-9\-_\/?=&.]*$/.test(n) && !n.startsWith('//')) ? n : '/my-collection';
+function collectorAuth(req) {
+  const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
+  if (!m) return null;
+  const s = db.prepare("SELECT email, expires_at FROM collector_sessions WHERE token=? AND kind='session'").get(m[1]);
+  if (!s || new Date(s.expires_at) < new Date()) return null;
+  return s.email;
+}
+function requireCollector(req, res, next) {
+  const email = collectorAuth(req);
+  if (!email) return res.status(401).json({ error: 'Please sign in.' });
+  req.collector = email; next();
+}
+app.get('/my-collection', (req, res) => res.sendFile(path.join(__dirname, 'my-collection.html')));
+
+app.post('/api/collector/login', collectorLoginLimiter, async (req, res) => {
+  try {
+    const email = cclip(req.body.email, 120).toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Please enter a valid email.' });
+    const token = uuidv4() + uuidv4();
+    db.prepare("INSERT INTO collector_sessions (token,email,kind,next_url,expires_at) VALUES (?,?,'link',?,?)").run(token, email, safeNext(req.body.next), new Date(Date.now() + 30 * 60 * 1000).toISOString());
+    const link = `${BASE_URL}/my-collection?t=${token}`;
+    await sendEmail(email, 'Your Heirloom sign-in link', emailTemplate('Sign in to your collection', `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 20px;">Click below to open your collection. The link works once and expires in 30 minutes.</p><a href="${link}" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Open my collection</a><p style="font-size:12px;color:#888;margin:20px 0 0;">If you did not request this, ignore this email.</p>`));
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: 'Could not send the link. Please try again.' }); }
+});
+app.post('/api/collector/verify', (req, res) => {
+  const t = cclip(req.body.token, 200);
+  const s = db.prepare("SELECT * FROM collector_sessions WHERE token=? AND kind='link'").get(t);
+  if (!s || s.used || new Date(s.expires_at) < new Date()) return res.status(401).json({ error: 'This link has expired or was already used. Request a new one.' });
+  db.prepare('UPDATE collector_sessions SET used=1 WHERE token=?').run(t);
+  const session = uuidv4() + uuidv4();
+  db.prepare("INSERT INTO collector_sessions (token,email,kind,expires_at,used) VALUES (?,?,'session',?,1)").run(session, s.email, new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString());
+  db.prepare('INSERT OR IGNORE INTO collectors (email) VALUES (?)').run(s.email);
+  const hasCol = db.prepare('SELECT 1 FROM collections WHERE owner_email=?').get(s.email);
+  if (!hasCol) { const id = uuidv4(); db.prepare("INSERT INTO collections (id,owner_email,name,slug,visibility) VALUES (?,?,?,?,'private')").run(id, s.email, 'My Collection', 'my-collection-' + id.slice(0, 6)); }
+  res.json({ success: true, session, next: safeNext(s.next_url) });
+});
+app.get('/api/collector/me', requireCollector, (req, res) => {
+  const me = db.prepare('SELECT email, display_name, bio FROM collectors WHERE email=?').get(req.collector) || { email: req.collector };
+  const collections = db.prepare('SELECT * FROM collections WHERE owner_email=? ORDER BY created_at').all(req.collector);
+  const items = db.prepare('SELECT * FROM collection_items WHERE owner_email=? ORDER BY created_at DESC').all(req.collector);
+  res.json({ me, collections, items: items.map(i => ({ ...i, photos: JSON.parse(i.photos || '[]'), record: JSON.parse(i.record || '{}') })), site: SITE_URL });
+});
+app.put('/api/collector/profile', requireCollector, (req, res) => {
+  db.prepare('INSERT INTO collectors (email,display_name,bio) VALUES (?,?,?) ON CONFLICT(email) DO UPDATE SET display_name=excluded.display_name, bio=excluded.bio')
+    .run(req.collector, cclip(req.body.display_name, 60), cclip(req.body.bio, 400));
+  res.json({ success: true });
+});
+app.post('/api/collector/collections', requireCollector, (req, res) => {
+  const name = cclip(req.body.name, 80);
+  if (!name) return res.status(400).json({ error: 'Please name the collection.' });
+  if (db.prepare('SELECT COUNT(*) c FROM collections WHERE owner_email=?').get(req.collector).c >= 10) return res.status(400).json({ error: 'Collection limit reached.' });
+  const id = uuidv4();
+  db.prepare("INSERT INTO collections (id,owner_email,name,slug,description,visibility) VALUES (?,?,?,?,?,'private')").run(id, req.collector, name, `${slugify(name) || 'collection'}-${id.slice(0, 6)}`, cclip(req.body.description, 600));
+  res.json({ success: true, id });
+});
+app.put('/api/collector/collections/:id', requireCollector, (req, res) => {
+  const c = db.prepare('SELECT * FROM collections WHERE id=? AND owner_email=?').get(req.params.id, req.collector);
+  if (!c) return res.status(404).json({ error: 'Not found' });
+  const vis = req.body.visibility === 'public' ? 'public' : (req.body.visibility === 'private' ? 'private' : c.visibility);
+  if (vis === 'public') {
+    const me = db.prepare('SELECT display_name FROM collectors WHERE email=?').get(req.collector);
+    if (!me || !me.display_name) return res.status(400).json({ error: 'Add a name to show (your profile) before sharing a collection.' });
+    for (const i of db.prepare('SELECT title,description,provenance,materials,record FROM collection_items WHERE collection_id=? AND hidden=0').all(c.id)) {
+      const r = (() => { try { return JSON.parse(i.record || '{}'); } catch (e) { return {}; } })();
+      const why = screenProhibited(i.title, i.description, i.provenance, i.materials, r.method, r.repair_note);
+      if (why) return res.status(400).json({ error: `"${i.title}" cannot be shared publicly. ${why} You can hide that piece or keep the collection private.` });
+    }
+  }
+  db.prepare('UPDATE collections SET name=?, description=?, visibility=? WHERE id=?').run(cclip(req.body.name, 80) || c.name, req.body.description != null ? cclip(req.body.description, 600) : c.description, vis, c.id);
+  res.json({ success: true, visibility: vis, url: `${SITE_URL}/c/${c.slug}` });
+});
+app.delete('/api/collector/collections/:id', requireCollector, (req, res) => {
+  const c = db.prepare('SELECT id FROM collections WHERE id=? AND owner_email=?').get(req.params.id, req.collector);
+  if (!c) return res.status(404).json({ error: 'Not found' });
+  if (db.prepare('SELECT COUNT(*) c FROM collections WHERE owner_email=?').get(req.collector).c <= 1) return res.status(400).json({ error: 'You need at least one collection.' });
+  db.prepare('DELETE FROM collection_comments WHERE collection_id=?').run(c.id);
+  db.prepare('DELETE FROM collection_items WHERE collection_id=?').run(c.id);
+  db.prepare('DELETE FROM collections WHERE id=?').run(c.id);
+  res.json({ success: true });
+});
+function itemFieldsFromBody(b) {
+  return {
+    title: cclip(b.title, 140), category: cclip(b.category, 60) || 'Other', description: cclip(b.description, 3000), design: cclip(b.design, 300),
+    condition: cclip(b.condition, 30), maker_name: cclip(b.maker_name, 120), tribe_affiliation: cclip(b.tribe_affiliation, 120), year_made: cclip(b.year_made, 40),
+    materials: cclip(b.materials, 300), dimensions: cclip(b.dimensions, 120), provenance: cclip(b.provenance, 1500), est_value: cclip(b.est_value, 60), notes: cclip(b.notes, 2000),
+    hidden: ['1', 'true', 'on'].includes(String(b.hidden)) ? 1 : 0, record: JSON.stringify(buildRecord(b))
+  };
+}
+const itemUpload = (req, res, next) => upload.array('photos', 6)(req, res, err => err ? res.status(400).json({ error: err.message }) : next());
+app.post('/api/collector/items', requireCollector, itemUpload, (req, res) => {
+  const fail = (m) => { (req.files || []).forEach(f => fs.unlink(f.path, () => {})); return res.status(400).json({ error: m }); };
+  const col = db.prepare('SELECT * FROM collections WHERE id=? AND owner_email=?').get(req.body.collection_id, req.collector);
+  if (!col) return fail('Collection not found.');
+  const f = itemFieldsFromBody(req.body);
+  if (!f.title) return fail('Please give the piece a title.');
+  const photos = (req.files || []).map(x => '/uploads/' + x.filename);
+  if (!photos.length) return fail('Please add at least one photo.');
+  if (db.prepare('SELECT COUNT(*) c FROM collection_items WHERE owner_email=?').get(req.collector).c >= 300) return fail('Item limit reached.');
+  if (col.visibility === 'public' && !f.hidden) { const why = screenProhibited(f.title, f.description, f.provenance, f.materials); if (why) return fail(why + ' Hide it or make the collection private.'); }
+  const id = uuidv4();
+  db.prepare(`INSERT INTO collection_items (id,collection_id,owner_email,slug,title,category,description,design,condition,maker_name,tribe_affiliation,year_made,materials,dimensions,provenance,record,photos,est_value,notes,hidden) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(id, col.id, req.collector, `${slugify(f.title) || 'piece'}-${id.slice(0, 5)}`, f.title, f.category, f.description, f.design, f.condition, f.maker_name, f.tribe_affiliation, f.year_made, f.materials, f.dimensions, f.provenance, f.record, JSON.stringify(photos), f.est_value, f.notes, f.hidden);
+  res.json({ success: true, id });
+});
+app.put('/api/collector/items/:id', requireCollector, itemUpload, (req, res) => {
+  const fail = (m) => { (req.files || []).forEach(f => fs.unlink(f.path, () => {})); return res.status(400).json({ error: m }); };
+  const it = db.prepare('SELECT * FROM collection_items WHERE id=? AND owner_email=?').get(req.params.id, req.collector);
+  if (!it) return fail('Not found.');
+  const f = itemFieldsFromBody(req.body);
+  if (!f.title) return fail('Please give the piece a title.');
+  let photos = []; try { photos = JSON.parse(it.photos || '[]'); } catch (e) {}
+  let remove = []; try { remove = JSON.parse(req.body.remove_photos || '[]'); } catch (e) {}
+  const removed = photos.filter(p => remove.includes(p));
+  photos = photos.filter(p => !remove.includes(p)).concat((req.files || []).map(x => '/uploads/' + x.filename)).slice(0, 8);
+  if (!photos.length) return fail('A piece needs at least one photo.');
+  const col = db.prepare('SELECT visibility FROM collections WHERE id=?').get(it.collection_id);
+  if (col && col.visibility === 'public' && !f.hidden) { const why = screenProhibited(f.title, f.description, f.provenance, f.materials); if (why) return fail(why + ' Hide it or make the collection private.'); }
+  db.prepare('UPDATE collection_items SET title=?,category=?,description=?,design=?,condition=?,maker_name=?,tribe_affiliation=?,year_made=?,materials=?,dimensions=?,provenance=?,record=?,photos=?,est_value=?,notes=?,hidden=? WHERE id=?')
+    .run(f.title, f.category, f.description, f.design, f.condition, f.maker_name, f.tribe_affiliation, f.year_made, f.materials, f.dimensions, f.provenance, f.record, JSON.stringify(photos), f.est_value, f.notes, f.hidden, it.id);
+  removed.forEach(p => fs.unlink(path.join(uploadDir, path.basename(p)), () => {}));
+  res.json({ success: true });
+});
+app.delete('/api/collector/items/:id', requireCollector, (req, res) => {
+  const it = db.prepare('SELECT * FROM collection_items WHERE id=? AND owner_email=?').get(req.params.id, req.collector);
+  if (!it) return res.status(404).json({ error: 'Not found' });
+  try { JSON.parse(it.photos || '[]').forEach(p => fs.unlink(path.join(uploadDir, path.basename(p)), () => {})); } catch (e) {}
+  db.prepare("DELETE FROM collection_comments WHERE target_type='item' AND target_id=?").run(it.id);
+  db.prepare('DELETE FROM collection_items WHERE id=?').run(it.id);
+  res.json({ success: true });
+});
+
+// AI draft of a description from photos + the owner's own notes. Never asserts authenticity.
+const describeCounts = new Map();
+app.post('/api/collector/describe', requireCollector, async (req, res) => {
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'AI drafting is not available right now.' });
+    const day = new Date().toISOString().slice(0, 10) + req.collector;
+    const n = (describeCounts.get(day) || 0) + 1;
+    if (n > 25) return res.status(429).json({ error: 'Daily drafting limit reached. Try again tomorrow.' });
+    describeCounts.set(day, n);
+    const b = req.body || {};
+    const urls = (Array.isArray(b.photos) ? b.photos : []).filter(p => typeof p === 'string' && /^\/uploads\/[\w\-.]+$/.test(p)).slice(0, 4);
+    const images = [];
+    for (const u of urls) {
+      try {
+        const fp = path.join(uploadDir, path.basename(u));
+        const st = fs.statSync(fp); if (st.size > 4.5 * 1024 * 1024) continue;
+        const ext = path.extname(fp).toLowerCase();
+        const mt = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' }[ext];
+        if (!mt) continue;
+        images.push({ type: 'image', source: { type: 'base64', media_type: mt, data: fs.readFileSync(fp).toString('base64') } });
+      } catch (e) {}
+    }
+    const facts = [['Title', b.title], ['Category', b.category], ['Maker (owner-stated)', b.maker_name], ['Tribe or pueblo (owner-stated)', b.tribe_affiliation], ['Year (owner-stated)', b.year_made], ['Materials (owner-stated)', b.materials], ['Dimensions', b.dimensions], ['Condition', b.condition], ['Provenance (owner-stated)', b.provenance]].filter(([, v]) => v).map(([k, v]) => `${k}: ${cclip(v, 400)}`).join('\n');
+    const prompt = `You are drafting a catalog entry for a private collector's record of a Native American art piece.
+
+${facts || 'No details provided.'}
+
+Write JSON only, with these keys:
+"description": 2 to 4 plain sentences describing what is visible in the photos and what the owner states. Attribute maker, tribe, age and origin to the owner ("the owner states") and never present them as established.
+"design": one short phrase on the visible design, color and form (for example "Black-on-white fine-line geometric bands").
+"type": one short phrase on the type or style the piece appears to resemble, worded as "appears consistent with" and not as a firm identification.
+"questions": up to 3 short things the owner could check to document it better (signature on the base, construction, materials).
+
+Rules: Do not say a piece is authentic, genuine, handmade by a named artist, or valuable. Do not give prices. Do not invent a maker, tribe, date or provenance. If photos are unclear, say what cannot be determined. No hype words. Return valid JSON and nothing else.`;
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 700, messages: [{ role: 'user', content: [...images, { type: 'text', text: prompt }] }] })
+    });
+    const data = await r.json();
+    const txt = data.content && data.content[0] && data.content[0].text || '';
+    const m = txt.match(/\{[\s\S]*\}/);
+    if (!m) return res.status(502).json({ error: 'Could not draft a description. Please try again.' });
+    const j = JSON.parse(m[0]);
+    res.json({ success: true, description: cclip(j.description, 1200), design: cclip(j.design, 200), type: cclip(j.type, 200), questions: Array.isArray(j.questions) ? j.questions.slice(0, 3).map(q => cclip(q, 160)) : [], used_photos: images.length });
+  } catch (err) { console.error('describe error', err.message); res.status(502).json({ error: 'Could not draft a description. Please try again.' }); }
+});
+
+// Public pages
+function colOwnerName(email) { const c = db.prepare('SELECT display_name FROM collectors WHERE email=?').get(email); return (c && c.display_name) || 'A collector'; }
+const COMMENT_CSS = `<style>.cm{max-width:46em;margin:40px 0}.cm h2{font-family:var(--disp);font-weight:400;font-size:28px;margin-bottom:14px}.cm-i{border-top:1px solid var(--line);padding:14px 0;font-family:system-ui,sans-serif;font-size:15px;line-height:1.6}.cm-i b{color:var(--sand)}.cm-i small{color:var(--mut);margin-left:8px}.cm-i button{background:none;border:0;color:var(--mut);cursor:pointer;margin-left:10px;font-size:12px}.cm textarea{width:100%;min-height:90px;background:var(--bg2);border:1px solid var(--line);color:var(--tx);font:inherit;font-size:16px;padding:12px;border-radius:0}.cm .btn{cursor:pointer;margin-top:10px}#cm-msg{font-size:14px;margin-top:8px}</style>`;
+function commentsBlock(type, id) {
+  return `${COMMENT_CSS}<section class="cm" id="cm" data-t="${type}" data-i="${escH(id)}"><h2>Talk about this piece</h2><div id="cm-list"></div><div id="cm-form"></div><p style="font-size:12px;color:#8f8878;margin-top:14px">Be kind and stick to the art. No links or ads. Owners and Heirloom can remove comments. Opinions are the commenters' own.</p></section>
+<script>(function(){var el=document.getElementById('cm'),T=el.dataset.t,I=el.dataset.i,tok=null;try{tok=localStorage.getItem('hl_collector')}catch(e){}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function h(){return tok?{Authorization:'Bearer '+tok}:{}}
+async function load(){var r=await fetch('/api/comments?type='+T+'&id='+encodeURIComponent(I),{headers:h()});var j=await r.json();
+document.getElementById('cm-list').innerHTML=(j.comments||[]).map(function(c){return '<div class="cm-i"><b>'+esc(c.author_name)+'</b><small>'+esc(c.created_at.slice(0,10))+'</small>'+(c.can_delete?'<button data-d="'+c.id+'">Delete</button>':'')+(tok?'<button data-r="'+c.id+'">Report</button>':'')+'<div>'+esc(c.body).replace(/\\n/g,'<br>')+'</div></div>'}).join('')||'<p style="color:#8f8878">No comments yet. Start the conversation.</p>';
+var f=document.getElementById('cm-form');
+if(!tok){f.innerHTML='<p><a href="/my-collection?next='+encodeURIComponent(location.pathname)+'">Sign in with your email</a> to comment. No password needed.</p>';}
+else if(!j.me_named){f.innerHTML='<p>Add a name to show on your <a href="/my-collection">profile</a> before commenting.</p>';}
+else{f.innerHTML='<textarea id="cm-b" maxlength="1000" placeholder="Share what you notice, ask about the maker, or tell a story of your own."></textarea><button class="btn fill" id="cm-s">Post comment</button><div id="cm-msg"></div>';
+document.getElementById('cm-s').onclick=async function(){var m=document.getElementById('cm-msg');m.textContent='Posting...';var r=await fetch('/api/comments',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},h()),body:JSON.stringify({target_type:T,target_id:I,body:document.getElementById('cm-b').value})});var j2=await r.json();if(r.ok){load()}else{m.textContent=j2.error||'Could not post.'}};}
+document.querySelectorAll('[data-d]').forEach(function(b){b.onclick=async function(){if(!confirm('Delete this comment?'))return;await fetch('/api/comments/'+b.dataset.d,{method:'DELETE',headers:h()});load()}});
+document.querySelectorAll('[data-r]').forEach(function(b){b.onclick=async function(){await fetch('/api/comments/'+b.dataset.r+'/report',{method:'POST',headers:h()});b.textContent='Reported';b.disabled=true}});}
+load();})();</script>`;
+}
+app.get('/api/comments', (req, res) => {
+  const type = req.query.type === 'collection' ? 'collection' : 'item';
+  const id = cclip(req.query.id, 80);
+  const col = type === 'collection' ? db.prepare("SELECT id, owner_email FROM collections WHERE id=? AND visibility='public'").get(id)
+    : db.prepare("SELECT c.id, c.owner_email FROM collection_items i JOIN collections c ON c.id=i.collection_id WHERE i.id=? AND i.hidden=0 AND c.visibility='public'").get(id);
+  if (!col) return res.json({ comments: [] });
+  const me = collectorAuth(req);
+  const named = me ? !!(db.prepare('SELECT display_name FROM collectors WHERE email=?').get(me) || {}).display_name : false;
+  const rows = db.prepare("SELECT id, author_email, author_name, body, created_at FROM collection_comments WHERE target_type=? AND target_id=? AND status='visible' ORDER BY created_at LIMIT 300").all(type, id);
+  res.json({ me_named: named, comments: rows.map(r => ({ id: r.id, author_name: r.author_name, body: r.body, created_at: r.created_at, can_delete: !!me && (me === r.author_email || me === col.owner_email) })) });
+});
+app.post('/api/comments', commentLimiter, requireCollector, (req, res) => {
+  const type = req.body.target_type === 'collection' ? 'collection' : 'item';
+  const id = cclip(req.body.target_id, 80);
+  const body = cclip(req.body.body, 1000);
+  const me = db.prepare('SELECT display_name FROM collectors WHERE email=?').get(req.collector);
+  if (!me || !me.display_name) return res.status(400).json({ error: 'Add a name to show on your profile first.' });
+  if (body.length < 2) return res.status(400).json({ error: 'Write a comment first.' });
+  if (/https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|shop|biz|xyz)\b/i.test(body)) return res.status(400).json({ error: 'Please leave links out of comments.' });
+  const col = type === 'collection' ? db.prepare("SELECT id, owner_email, name FROM collections WHERE id=? AND visibility='public'").get(id)
+    : db.prepare("SELECT c.id, c.owner_email, i.title name FROM collection_items i JOIN collections c ON c.id=i.collection_id WHERE i.id=? AND i.hidden=0 AND c.visibility='public'").get(id);
+  if (!col) return res.status(404).json({ error: 'That page is not available for comments.' });
+  db.prepare('INSERT INTO collection_comments (id,target_type,target_id,collection_id,author_email,author_name,body) VALUES (?,?,?,?,?,?,?)').run(uuidv4(), type, id, col.id, req.collector, me.display_name, body);
+  if (col.owner_email !== req.collector) sendEmail(col.owner_email, `New comment on ${col.name}`, emailTemplate('New comment', `<p style="font-size:15px;line-height:1.7;color:#1A1A14;"><b>${escH(me.display_name)}</b> commented on <b>${escH(col.name)}</b>:</p><p style="font-size:15px;line-height:1.7;color:#333;">${escH(body)}</p><p><a href="${SITE_URL}/my-collection" style="color:#C8613F;">Open your collection</a></p>`));
+  res.json({ success: true });
+});
+app.delete('/api/comments/:id', requireCollector, (req, res) => {
+  const c = db.prepare('SELECT cc.*, col.owner_email owner FROM collection_comments cc LEFT JOIN collections col ON col.id=cc.collection_id WHERE cc.id=?').get(req.params.id);
+  if (!c || (c.author_email !== req.collector && c.owner !== req.collector)) return res.status(404).json({ error: 'Not found' });
+  db.prepare("UPDATE collection_comments SET status='deleted' WHERE id=?").run(c.id);
+  res.json({ success: true });
+});
+app.post('/api/comments/:id/report', commentLimiter, requireCollector, (req, res) => {
+  const c = db.prepare('SELECT * FROM collection_comments WHERE id=?').get(req.params.id);
+  if (c) sendEmail(NOTIFY_EMAIL, '[Heirloom] Comment reported', `Comment ${c.id} by ${c.author_name} (${c.author_email}):\n\n${c.body}\n\nRemove: POST ${BASE_URL}/admin/comments/${c.id}/delete with x-admin-key.`);
+  res.json({ success: true });
+});
+app.post('/admin/comments/:id/delete', (req, res) => {
+  if ((req.headers['x-admin-key'] || req.query.key) !== process.env.ADMIN_KEY) return res.status(401).json({ error: 'Unauthorized' });
+  db.prepare("UPDATE collection_comments SET status='deleted' WHERE id=?").run(req.params.id);
+  res.json({ ok: true });
+});
+app.post('/admin/collections/:id/private', (req, res) => {
+  if ((req.headers['x-admin-key'] || req.query.key) !== process.env.ADMIN_KEY) return res.status(401).json({ error: 'Unauthorized' });
+  db.prepare("UPDATE collections SET visibility='private' WHERE id=?").run(req.params.id);
+  res.json({ ok: true });
+});
+
+app.get('/collections', (req, res) => {
+  const rows = db.prepare(`SELECT c.slug, c.name, c.description, c.owner_email, (SELECT COUNT(*) FROM collection_items i WHERE i.collection_id=c.id AND i.hidden=0) n,
+    (SELECT photos FROM collection_items i WHERE i.collection_id=c.id AND i.hidden=0 ORDER BY i.created_at LIMIT 1) ph FROM collections c WHERE c.visibility='public' ORDER BY c.created_at DESC LIMIT 200`).all().filter(r => r.n > 0);
+  const cards = rows.map(r => { let ph = []; try { ph = JSON.parse(r.ph || '[]'); } catch (e) {}
+    return `<a class="pc" href="/c/${escH(r.slug)}"><div class="im">${ph[0] ? `<img src="${escH(ph[0])}" alt="${escH(r.name)}" loading="lazy">` : ''}</div><div class="bd"><div class="tt">${escH(r.name)}</div><div class="mt">${r.n} piece${r.n === 1 ? '' : 's'} · ${escH(colOwnerName(r.owner_email))}</div><div class="mt">${escH((r.description || '').slice(0, 100))}</div></div></a>`; }).join('');
+  res.setHeader('Content-Type', 'text/html');
+  res.send(shopShell({
+    title: 'Collector Collections of Native American Art | Heirloom Trades',
+    desc: 'Browse collections of Native American art shared by collectors: pottery, weavings, jewelry and baskets, with the story and details of each piece.',
+    url: `${SITE_URL}/collections`,
+    body: `<div class="wide"><div class="hero-index"><div class="eyebrow">Collections</div><h1>Collections shared by collectors</h1><p class="dek">Browse what other collectors hold and talk about the art. <a href="/my-collection">Start your own collection</a>, private or shared.</p></div>${cards ? `<div class="pgrid">${cards}</div>` : '<p class="dek" style="padding-bottom:48px">No shared collections yet. <a href="/my-collection">Be the first to share yours</a>.</p>'}<p class="pnote">Details are as stated by each owner. Heirloom does not certify authenticity.</p></div>`
+  }));
+});
+function colNotFound() { return shopShell({ title: 'Collection not found | Heirloom Trades', desc: 'This collection was not found.', url: `${SITE_URL}/collections`, body: '<div class="wrap"><div class="ahead"><h1>Not found</h1><p class="dek">This collection is private or does not exist. <a href="/collections">Browse shared collections</a>.</p></div></div>' }); }
+app.get('/c/:slug', (req, res) => {
+  const c = db.prepare("SELECT * FROM collections WHERE slug=? AND visibility='public'").get(req.params.slug);
+  if (!c) return res.status(404).send(colNotFound());
+  const items = db.prepare('SELECT * FROM collection_items WHERE collection_id=? AND hidden=0 ORDER BY created_at DESC').all(c.id);
+  const owner = colOwnerName(c.owner_email);
+  const cards = items.map(i => { let ph = []; try { ph = JSON.parse(i.photos || '[]'); } catch (e) {}
+    return `<a class="pc" href="/c/${escH(c.slug)}/${escH(i.slug)}"><div class="im">${ph[0] ? `<img src="${escH(ph[0])}" alt="${escH(i.title)}" loading="lazy">` : ''}</div><div class="bd"><div class="tt">${escH(i.title)}</div><div class="mt">${escH([i.category, i.maker_name].filter(Boolean).join(' · '))}</div></div></a>`; }).join('');
+  let first = []; try { first = JSON.parse((items[0] || {}).photos || '[]'); } catch (e) {}
+  const url = `${SITE_URL}/c/${c.slug}`;
+  res.setHeader('Content-Type', 'text/html');
+  res.send(shopShell({
+    title: `${c.name} by ${owner} | Native American Art Collection | Heirloom Trades`,
+    desc: (c.description || `${c.name}: ${items.length} pieces of Native American art shared by ${owner}.`).slice(0, 155), url, image: first[0] ? SITE_URL + first[0] : undefined,
+    body: `<div class="wide"><div class="sh-top"><div class="eyebrow">Collection by ${escH(owner)} · ${items.length} piece${items.length === 1 ? '' : 's'}</div><h1>${escH(c.name)}</h1>${c.description ? `<p class="bio">${escH(c.description)}</p>` : ''}</div>
+${cards ? `<div class="pgrid">${cards}</div>` : '<p class="dek" style="padding-bottom:48px">No pieces shown yet.</p>'}
+${commentsBlock('collection', c.id)}<p class="pnote">Details are as stated by the owner. Heirloom does not certify authenticity. <a href="/collections">More collections</a> · <a href="/my-collection">Start your own</a></p></div>`
+  }));
+});
+app.get('/c/:slug/:item', (req, res) => {
+  const c = db.prepare("SELECT * FROM collections WHERE slug=? AND visibility='public'").get(req.params.slug);
+  const i = c && db.prepare('SELECT * FROM collection_items WHERE collection_id=? AND slug=? AND hidden=0').get(c.id, req.params.item);
+  if (!i) return res.status(404).send(colNotFound());
+  let ph = []; try { ph = JSON.parse(i.photos || '[]'); } catch (e) {}
+  const owner = colOwnerName(c.owner_email);
+  const url = `${SITE_URL}/c/${c.slug}/${i.slug}`;
+  const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: i.title, author: { '@type': 'Person', name: owner }, publisher: { '@type': 'Organization', name: 'Heirloom Trades' }, datePublished: i.created_at, mainEntityOfPage: url, ...(ph[0] ? { image: SITE_URL + ph[0] } : {}) }).replace(/</g, '\\u003c');
+  const rows = { ...i, maker_status: 'unverified' };
+  res.setHeader('Content-Type', 'text/html');
+  res.send(shopShell({
+    title: `${i.title} | ${c.name} | Heirloom Trades`, desc: (i.description || `${i.title}, from ${owner}'s collection.`).slice(0, 155), url, ld, image: ph[0] ? SITE_URL + ph[0] : undefined,
+    body: `<div class="wrap"><div class="ahead"><div class="eyebrow"><a href="/c/${escH(c.slug)}">${escH(c.name)}</a> · ${escH(i.category)} · ${escH(owner)}</div><h1>${escH(i.title)}</h1></div><article class="art">
+${ph.map((p, n) => `<figure style="margin:0 0 18px"><img src="${escH(p)}" alt="${escH(i.title)}${ph.length > 1 ? ' photo ' + (n + 1) : ''}" style="width:100%;height:auto;display:block"></figure>`).join('')}
+${(i.description || '').split(/\n{2,}/).filter(Boolean).map(p => `<p>${escH(p)}</p>`).join('')}${i.design ? `<p><b>Design:</b> ${escH(i.design)}</p>` : ''}${recordHtml(rows)}
+${commentsBlock('item', i.id)}<p style="margin-top:24px"><a href="/c/${escH(c.slug)}">Back to the collection</a> · <a class="btn fill" href="/my-collection">Start your own collection</a></p></article></div>`
+  }));
 });
 
 // Admin CORS preflight for /admin/shops
