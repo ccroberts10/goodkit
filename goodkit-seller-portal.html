@@ -1480,6 +1480,7 @@ async function submitListing(e){
     updateFeeCalc();wzGo(1);switchTab('listings');loadDashData();
   }catch(err){
     showToast(err.message||'Could not publish','error');
+    {const mo=document.getElementById('wzMore');if(mo)mo.open=true;}
     btn.disabled=false;btn.textContent='Publish Listing';
   }
 }
@@ -1523,10 +1524,23 @@ function wzInit(){
   const hd=(n,t,s)=>{const d=document.createElement('div');d.innerHTML='<h3 class="wz-h">'+t+'</h3><p class="wz-sub">'+s+'</p>';return d};
   panes[1].prepend(hd(1,'Add photos and the basics','Start with photos. Tap AI Assist after adding one and it drafts the title and description for you to edit.'));
   panes[2].prepend(hd(2,'Price and shipping','You keep 85% of the price. We provide an insured, prepaid shipping label when it sells.'));
-  panes[3].prepend(hd(3,'Details buyers trust','These are required so buyers know what they are getting. Everything is shown as seller-stated. If you do not know something, say so.'));
+  panes[3].prepend(hd(3,'Details buyers trust','These are required so buyers know what they are getting. Everything is shown as seller-stated. If you do not know something, say so. Only four items are required.'));
   const nav=(n,back,next)=>{const d=document.createElement('div');d.className='wz-nav';d.innerHTML=(back?'<button type="button" class="btn btn-outline" onclick="wzGo('+(n-1)+')">Back</button>':'')+(next?'<button type="button" class="btn btn-primary" onclick="wzNext('+n+')">Next</button>':'');return d};
   panes[1].appendChild(nav(1,false,true));panes[2].appendChild(nav(2,true,true));
   const n3=document.createElement('div');n3.className='wz-nav';n3.innerHTML='<button type="button" class="btn btn-outline" onclick="wzGo(2)">Back</button>';n3.appendChild(submit);panes[3].appendChild(n3);
+  // Step 3: required items first; everything optional folds into one section
+  {
+    const p3=panes[3],head=p3.firstElementChild,nv=p3.lastElementChild;
+    const gp=id=>{const e=p3.querySelector('#'+id);return e?e.closest('.form-group'):null};
+    const req=document.createElement('div');req.id='wzReq';
+    const rt=document.createElement('div');rt.innerHTML='<div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#B5603E;margin:0 0 10px;font-weight:700">Required</div>';req.appendChild(rt);
+    [gp('newProvenance'),gp('newPaper'),gp('newRepairs'),gp('newRepairNote'),gp('newIaca')].forEach(g=>{if(g&&!req.contains(g))req.appendChild(g)});
+    const det=document.createElement('details');det.id='wzMore';det.style.cssText='margin:6px 0 4px;border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--surface,#fff)';
+    det.innerHTML='<summary style="cursor:pointer;font-weight:600;font-size:15px">Add more detail <span style="font-weight:400;color:var(--ink-soft);font-size:13px">(optional, helps it sell)</span></summary><div style="font-size:12px;color:var(--ink-soft);margin:8px 0 12px">Maker, tribe or pueblo, year, materials, size, how it was made, keywords. If you name a maker, also tell us how you know who made it.</div>';
+    const rest=[...p3.children].filter(c=>c!==head&&c!==nv&&c!==req);
+    rest.forEach(c=>det.appendChild(c));
+    p3.insertBefore(req,nv);p3.insertBefore(det,nv);
+  }
   const bar=document.createElement('div');bar.innerHTML='<div class="wz-bar"><div class="wz-s on"></div><div class="wz-s"></div><div class="wz-s"></div></div><div class="wz-t"><span id="wzLabel"></span><span>No fee to list</span></div>';
   f.appendChild(bar);[1,2,3].forEach(k=>f.appendChild(panes[k]));
   submit.style.flex='1';wzGo(1);
