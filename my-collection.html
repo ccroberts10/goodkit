@@ -132,6 +132,7 @@ $('lf').onsubmit=async function(e){e.preventDefault();say('lm','Sending...');
   try{var q=new URLSearchParams(location.search);await api('POST','/api/collector/login',{email:$('le').value,next:q.get('next')||'/my-collection'});say('lm','Check your email for the sign-in link. It works once and expires in 30 minutes.')}catch(x){say('lm',x.message,1)}};
 async function boot(){
   var q=new URLSearchParams(location.search),t=q.get('t');
+  if(q.get('email'))$('le').value=q.get('email');
   if(t){try{var v=await api('POST','/api/collector/verify',{token:t});TOK=v.session;try{localStorage.setItem('hl_collector',TOK)}catch(e){}
     if(v.next&&v.next!=='/my-collection'){location.replace(v.next);return}history.replaceState(null,'','/my-collection')}catch(x){show(false);say('lm',x.message,1);return}}
   if(!TOK){show(false);return}

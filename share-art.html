@@ -80,7 +80,7 @@ button.btn{cursor:pointer;font-family:inherit;margin:0}
 <label class="ck"><input type="checkbox" name="open_to_sell" value="1"><span>I might want to sell or consign this piece someday. Keep me in mind.</span></label>
 <label class="ck"><input type="checkbox" name="consent" value="1" required><span>I own this piece, the photos are mine, and I agree to Heirloom publishing this story and my photos after review.</span></label>
 </fieldset>
-<div><button class="btn fill" type="submit">Submit for review</button><div id="msg" role="status"></div></div>
+<div><button class="btn fill" type="submit">Submit for review</button><div id="msg" role="status"></div><div id="cta"></div></div>
 </form>
 <div class="note">We review every story before it goes live. Maker, tribe and age details are shown as stated by you. Heirloom does not certify authenticity. We do not publish eagle or other protected bird feathers, human remains or burial items, or sacred and ceremonial objects.</div>
 </article></div></main>
@@ -99,7 +99,7 @@ document.getElementById('f').addEventListener('submit',async function(e){
   try{
     var r=await fetch('/api/share-art',{method:'POST',body:new FormData(f)});
     var j=await r.json();
-    if(r.ok){f.reset();m.textContent=j.message||'Thank you.';window.scrollTo({top:0,behavior:'smooth'});}
+    if(r.ok){var em=f.owner_email.value;f.reset();m.textContent=j.message||'Thank you.';var c=document.getElementById('cta');c.innerHTML='<div style="border:1px solid var(--sand);padding:18px;margin-top:14px"><div style="font-family:var(--disp);font-size:24px;margin-bottom:6px">Keep all your pieces in one place</div><p style="margin:0 0 12px;color:var(--mut)">Create a free collection with AI-drafted descriptions and printable labels. Keep it private or share it.</p><a class="btn fill" href="/my-collection?email='+encodeURIComponent(em)+'">Create my collection</a></div>';window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});}
     else{m.style.color='#E0A18A';m.textContent=j.error||'Something went wrong.';}
   }catch(err){m.style.color='#E0A18A';m.textContent='Could not upload. Please try again.';}
   btn.disabled=false;
