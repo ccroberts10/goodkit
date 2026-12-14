@@ -1021,6 +1021,15 @@ app.get('/portal',         (req, res) => res.sendFile(path.join(__dirname, 'good
 app.get('/sell-your-gear', (req, res) => res.sendFile(path.join(__dirname, 'sell-your-gear.html')));
 app.get('/about',          (req, res) => res.sendFile(path.join(__dirname, 'about.html')));
 app.get('/terms',          (req, res) => res.sendFile(path.join(__dirname, 'terms.html')));
+// Journal (blog): /blog and /blog/<slug> map to static files in /blog
+app.get(['/blog', '/blog/'], (req, res) => res.sendFile(path.join(__dirname, 'blog', 'index.html')));
+app.get('/blog/:slug', (req, res, next) => {
+  const slug = req.params.slug;
+  if (!/^[a-z0-9-]+$/.test(slug) || slug === 'index') return next();
+  const f = path.join(__dirname, 'blog', slug + '.html');
+  if (!fs.existsSync(f)) return next();
+  res.sendFile(f);
+});
 app.get('/privacy',        (req, res) => res.sendFile(path.join(__dirname, 'privacy.html')));
 app.get('/seller-portal',  (req, res) => res.sendFile(path.join(__dirname, 'goodkit-seller-portal.html')));
 app.get('/health', (req, res) => res.json({ status: 'Heirloom Marketplace running' }));
@@ -3307,6 +3316,10 @@ app.get('/gear/:categorySlug', (req, res) => {
 </html>`);
 });
 
+// Blog posts for the sitemap (generated into blog/posts.json)
+let BLOG_POSTS = [];
+try { BLOG_POSTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'blog', 'posts.json'), 'utf8')); } catch (e) { BLOG_POSTS = []; }
+
 // Sitemap — includes all active listings + category pages
 app.get('/sitemap.xml', (req, res) => {
   try {
@@ -3316,6 +3329,8 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: `${SITE_URL}/marketplace`, priority: '0.9', changefreq: 'hourly' },
       { loc: `${SITE_URL}/sell-your-gear`, priority: '0.8', changefreq: 'monthly' },
       { loc: `${SITE_URL}/about`, priority: '0.5', changefreq: 'monthly' },
+      { loc: `${SITE_URL}/blog`, priority: '0.8', changefreq: 'weekly' },
+      ...BLOG_POSTS.map(p => ({ loc: `${SITE_URL}/blog/${p.slug}`, lastmod: p.date, priority: '0.7', changefreq: 'monthly' })),
       ...CATEGORY_GROUPS.map(g => ({
         loc: `${SITE_URL}/gear/${g.slug}`,
         priority: '0.8',
