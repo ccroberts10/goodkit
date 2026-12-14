@@ -300,7 +300,7 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
       <div class="tab" onclick="switchTab('messages')">Messages</div>
       <div class="tab" onclick="switchTab('sales')">Sales</div>
       <div class="tab" id="walletTab" style="display:none;" onclick="switchTab('wallet')">💰 Wallet</div>
-      <div class="tab" onclick="switchTab('create')">+ List Gear</div>
+      <div class="tab" onclick="switchTab('create')">+ List a Piece</div>
     </div>
 
     <div class="pane active" id="pane-listings"><div id="listingsList"><div class="spinner"></div></div></div>
@@ -328,7 +328,7 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
         </div>
         <div class="form-group">
           <label class="form-label">Title</label>
-          <input class="form-input" type="text" id="newTitle" placeholder="e.g. Shimano GRX 600 Groupset" required oninput="updateFeeCalc()">
+          <input class="form-input" type="text" id="newTitle" placeholder="e.g. Hand-painted pottery jar, signed on base" required oninput="updateFeeCalc()">
         </div>
         <div class="form-group">
           <label class="form-label">Category</label>
@@ -824,7 +824,7 @@ async function renderWallet(balance, buyingPower){
         <div style="font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.8;margin-bottom:6px;">Spend on Heirloom</div>
         <div style="font-size:38px;font-weight:800;line-height:1;">${fmt(buyingPower)}</div>
         <div style="font-size:13px;opacity:0.9;margin-top:6px;">1.10× buying power — your ${fmt(balance)} is worth <strong>${fmt(bonus)} more</strong> here than cashed out</div>
-        <a href="/" class="btn" style="display:inline-block;margin-top:14px;background:white;color:#1D5C3A;font-size:13px;font-weight:700;padding:9px 18px;border-radius:6px;text-decoration:none;">Browse gear →</a>
+        <a href="/" class="btn" style="display:inline-block;margin-top:14px;background:white;color:#1D5C3A;font-size:13px;font-weight:700;padding:9px 18px;border-radius:6px;text-decoration:none;">Browse the collection →</a>
       </div>`:''}
       <!-- Balance + cash-out -->
       <div style="background:var(--bg-subtle,#f8f8f5);border:1.5px solid var(--border);border-radius:12px;padding:20px 22px;margin-bottom:16px;">
@@ -978,7 +978,7 @@ function renderListings(listings){
       </div>
       <div style="margin-top:10px;">
         <div class="form-label" style="margin-bottom:4px;">Search keywords <span style="font-weight:400;color:var(--ink-soft);font-size:11px;">— helps buyers find this listing</span></div>
-        <input class="form-input" type="text" id="ek-${l.id}" value="${(l.keywords||'').replace(/"/g,'&quot;')}" placeholder="e.g. Fox, 150mm, 31.6, carbon, 2023 — brand, size, specs">
+        <input class="form-input" type="text" id="ek-${l.id}" value="${(l.keywords||'').replace(/"/g,'&quot;')}" placeholder="e.g. squash blossom, turquoise, handspun, 1970s">
       </div>
     </div>`).join('');
 }
@@ -1343,32 +1343,7 @@ function updateFeeCalc(){
 }
 
 const SIZE_MAP = {
-  'Jerseys':['XS','S','M','L','XL','XXL'],
-  'Bibs & Shorts':['XS','S','M','L','XL','XXL'],
-  'Jackets':['XS','S','M','L','XL','XXL'],
-  'Base Layers':['XS','S','M','L','XL','XXL'],
-  'Gloves':['XS','S','M','L','XL'],
-  'Socks':['S (EU 36-39)','M (EU 40-42)','L (EU 43-46)'],
-  'Helmets':['XS (50-54cm)','S (54-56cm)','M (56-58cm)','L (58-60cm)','XL (60-62cm)'],
-  'Pads & Protection':['XS','S','M','L','XL'],
-  'MTB Shoes':['EU 36','EU 37','EU 38','EU 39','EU 40','EU 41','EU 42','EU 43','EU 44','EU 45','EU 46','EU 47','EU 48'],
-  'Road Shoes':['EU 36','EU 37','EU 38','EU 39','EU 40','EU 41','EU 42','EU 43','EU 44','EU 45','EU 46','EU 47','EU 48'],
-  'Casual Cycling Shoes':['EU 36','EU 37','EU 38','EU 39','EU 40','EU 41','EU 42','EU 43','EU 44','EU 45','EU 46','EU 47','EU 48'],
-  'Frames':['XS','S','M','L','XL'],
-  'Complete Bikes':['XS','S','M','L','XL'],
-  'Wheels':['26"','27.5"','29"','700c'],
-  'Tires':['26"×1.9"','26"×2.1"','26"×2.3"','26"×2.4"','26"×2.6"','27.5"×1.9"','27.5"×2.1"','27.5"×2.3"','27.5"×2.4"','27.5"×2.6"','29"×1.9"','29"×2.1"','29"×2.3"','29"×2.4"','29"×2.6"','700c×23mm','700c×25mm','700c×28mm','700c×32mm','700c×38mm','700c×40mm','700c×45mm','700c×50mm'],
-  'Seatposts':['27.2mm','30.9mm','31.6mm','34.9mm'],
-  'Dropper Posts':['27.2mm','30.9mm','31.6mm','34.9mm'],
-  'Stems':['60mm','70mm','80mm','90mm','100mm','110mm','120mm'],
-  'Handlebars':['680mm','700mm','720mm','740mm','760mm','780mm','800mm'],
-  'Cranks':['165mm','170mm','172.5mm','175mm'],
-  'Cassettes':['8-speed','9-speed','10-speed','11-speed','12-speed'],
-  'Chainrings':['28t','30t','32t','34t','36t','38t','40t','42t','44t','46t','48t','50t','52t'],
-  'Rotors':['140mm','160mm','180mm','203mm'],
-  'Bottom Brackets':['68mm','73mm','83mm','PF30','BB30','T47','BSA'],
-  'Forks':['26"','27.5"','29"'],
-  'Rear Shocks':['Small','Medium','Large'],
+  'Rings':['4','4.5','5','5.5','6','6.5','7','7.5','8','8.5','9','9.5','10','10.5','11','11.5','12','13'],
 };
 
 function updateSizeField(){
@@ -1614,7 +1589,7 @@ function drawShareCard(id, title, price, imgSrc, condition, url) {
     ctx.fill();
     ctx.fillStyle = '#A9472B';
     ctx.font = '600 13px system-ui';
-    ctx.fillText('✓ verified gear', W - 128, 42);
+    ctx.fillText('Heirloom Trades', W - 128, 42);
 
     // Title
     ctx.fillStyle = '#1A1A18';

@@ -1,7 +1,7 @@
 {
   "name": "heirloom-trades",
   "version": "1.0.0",
-  "description": "Heirloom — peer-to-peer cycling gear marketplace",
+  "description": "Heirloom — Native American art resale marketplace",
   "main": "goodkit-server.js",
   "scripts": {
     "start": "node goodkit-server.js"
