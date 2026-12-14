@@ -187,8 +187,15 @@ function drawPhotos(){var ph=editing?editing.photos.filter(function(p){return re
 function openEd(i){editing=i||null;removed=[];fillForm(i);drawPhotos();$('edt').textContent=i?'Edit piece':'Add a piece';$('edel').style.display=i?'':'none';say('em','');$('ed').style.display='';window.scrollTo(0,0)}
 $('addit').onclick=function(){openEd(null)};$('ec').onclick=function(){$('ed').style.display='none'};
 $('rec_repairs').onchange=function(){$('rrw').style.display=this.value==='yes'?'':'none'};
+function shrink(file){return new Promise(function(res){
+  try{var u=URL.createObjectURL(file),im=new Image();
+  im.onload=function(){try{var m=1600,w=im.naturalWidth,h=im.naturalHeight,sc=Math.min(1,m/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    c.toBlob(function(b){URL.revokeObjectURL(u);if(!b){res(file);return}res(new File([b],(file.name||'photo').replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'}))},'image/jpeg',0.82)}catch(e){res(file)}};
+  im.onerror=function(){URL.revokeObjectURL(u);res(file)};im.src=u}catch(e){res(file)}})}
 async function saveItem(){var f=$('ef');if(!$('title').value.trim()){throw new Error('Please add a title.')}
-  var fd=new FormData(f);fd.delete('hidden');if($('hidden').checked)fd.append('hidden','1');
+  var fd=new FormData(f);fd.delete('photos');
+  var fl=$('photos').files;for(var k=0;k<fl.length&&k<6;k++){var small=await shrink(fl[k]);fd.append('photos',small,small.name||('photo'+k+'.jpg'))}
+  fd.delete('hidden');if($('hidden').checked)fd.append('hidden','1');
   if(!editing){if(!$('photos').files.length)throw new Error('Please add at least one photo.');fd.append('collection_id',cur.id)}else fd.append('remove_photos',JSON.stringify(removed));
   var r=await api(editing?'PUT':'POST',editing?'/api/collector/items/'+editing.id:'/api/collector/items',fd,true);
   var id=editing?editing.id:r.id;await load(true);editing=S.items.filter(function(i){return i.id===id})[0];removed=[];$('photos').value='';drawPhotos();$('edt').textContent='Edit piece';$('edel').style.display='';return editing}
