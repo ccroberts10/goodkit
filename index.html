@@ -78,13 +78,13 @@ header.top{position:relative}
 .hero-img::before{background:linear-gradient(180deg,rgba(33,31,28,.0) 55%,rgba(33,31,28,.55))}
 .hero-img svg{display:none}
 @media(max-width:760px){.hero-img{aspect-ratio:1/1}}
-.stmt{display:flex;align-items:center;justify-content:space-between;gap:30px;padding-top:clamp(50px,8vw,120px);padding-bottom:clamp(50px,8vw,120px)}
-.stmt h2{font-family:var(--disp);font-weight:400;font-size:clamp(34px,7vw,104px);line-height:.98;text-transform:uppercase;text-align:right;margin-left:auto;letter-spacing:.01em}
+.stmt{display:flex;align-items:center;justify-content:space-between;gap:30px;padding-top:clamp(36px,4.5vw,64px);padding-bottom:clamp(36px,4.5vw,64px)}
+.stmt h2{font-family:var(--disp);font-weight:400;font-size:clamp(28px,4.4vw,64px);line-height:1;text-transform:uppercase;text-align:right;margin-left:auto;letter-spacing:.01em}
 .stmt h2 i{font-style:normal;display:block;font-size:.5em;text-transform:none;letter-spacing:0;margin-bottom:.1em}
-.orn{width:clamp(58px,9vw,130px);flex:none;color:var(--sand)}
-.sec{padding-top:clamp(70px,9vw,140px);padding-bottom:clamp(40px,6vw,90px)}
-.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:20px;margin-bottom:clamp(30px,4vw,56px);flex-wrap:wrap}
-.sec-h h3{font-family:var(--disp);font-weight:400;font-size:clamp(26px,3.4vw,46px);text-transform:uppercase;letter-spacing:.12em}
+.orn{width:clamp(40px,5vw,72px);flex:none;color:var(--sand)}
+.sec{padding-top:clamp(44px,5vw,80px);padding-bottom:clamp(24px,3.5vw,56px)}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:20px;margin-bottom:clamp(20px,2.4vw,34px);flex-wrap:wrap}
+.sec-h h3{font-family:var(--disp);font-weight:400;font-size:clamp(22px,2.4vw,34px);text-transform:uppercase;letter-spacing:.12em}
 .sec-h a{font-size:11px;letter-spacing:.3em;text-transform:uppercase;font-weight:400;border-bottom:1px solid var(--sand);padding-bottom:4px}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(14px,2vw,28px)}
 .tile{position:relative;aspect-ratio:1/1;display:block;overflow:hidden}
@@ -161,6 +161,8 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 .hero-img .slide.on{opacity:1}
 .hero-img::before{z-index:1}
 @media(prefers-reduced-motion:reduce){.hero-img .slide{transition:none}}
+.stmt+.sec{padding-top:0}
+@media(min-width:700px){.stmt{padding-top:clamp(28px,3vw,44px);padding-bottom:clamp(28px,3vw,44px);border-bottom:1px solid var(--line);margin-bottom:clamp(36px,4vw,60px)}.stmt h2{font-size:clamp(28px,3.4vw,50px);text-align:right}.stmt h2 i{display:inline;font-size:1em;margin:0 .25em 0 0}.stmt h2 br{display:none}.stmt+.sec{padding-top:0}.orn{width:clamp(30px,3.4vw,48px)}}
 </style>
 </head>
 <body>
@@ -191,7 +193,7 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 
 <section class="px stmt">
   <svg class="orn" viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width="1"><path d="M4,140V50A46,46 0 0 1 96,50V140"/><path d="M18,140V50A32,32 0 0 1 82,50V140" opacity=".6"/><path d="M32,140V50A18,18 0 0 1 68,50V140" opacity=".35"/><circle cx="50" cy="62" r="9"/></svg>
-  <h2><i>documented,</i>reviewed,<br>passed on</h2>
+  <h2><i>documented,</i> reviewed, <br>passed on</h2>
 </section>
 
 <section class="px sec">
