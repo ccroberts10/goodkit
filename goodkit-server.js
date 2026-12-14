@@ -681,6 +681,7 @@ function recordRows(l) {
   const add = (k, v) => { if (v) rows.push([k, v]); };
   add('Maker', l.maker_name);
   add('Tribe or pueblo', l.tribe_affiliation);
+  add('Region', l.region);
   add('How the maker is known', REC_BASIS[r.basis]);
   add('Signature or mark', r.signature);
   add('Year made', l.year_made);
@@ -4412,6 +4413,7 @@ CREATE TABLE IF NOT EXISTS collections (id TEXT PRIMARY KEY, owner_email TEXT, n
 CREATE TABLE IF NOT EXISTS collection_items (id TEXT PRIMARY KEY, collection_id TEXT, owner_email TEXT, slug TEXT, title TEXT, category TEXT, description TEXT, design TEXT, condition TEXT, maker_name TEXT, tribe_affiliation TEXT, year_made TEXT, materials TEXT, dimensions TEXT, provenance TEXT, record TEXT, photos TEXT, est_value TEXT, notes TEXT, hidden INTEGER DEFAULT 0, created_at TEXT DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS collection_comments (id TEXT PRIMARY KEY, target_type TEXT, target_id TEXT, collection_id TEXT, author_email TEXT, author_name TEXT, body TEXT, status TEXT DEFAULT 'visible', created_at TEXT DEFAULT (datetime('now')))`);
 try { db.exec('ALTER TABLE collections ADD COLUMN feature_home INTEGER DEFAULT 1'); } catch (e) {}
+try { db.exec('ALTER TABLE collection_items ADD COLUMN region TEXT'); } catch (e) {}
 const collectorLoginLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many sign-in requests. Try again later.' } });
 const commentLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'You are commenting too fast. Try again later.' } });
 const cclip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
@@ -4502,7 +4504,7 @@ app.delete('/api/collector/collections/:id', requireCollector, (req, res) => {
 function itemFieldsFromBody(b) {
   return {
     title: cclip(b.title, 140), category: cclip(b.category, 60) || 'Other', description: cclip(b.description, 3000), design: cclip(b.design, 300),
-    condition: cclip(b.condition, 30), maker_name: cclip(b.maker_name, 120), tribe_affiliation: cclip(b.tribe_affiliation, 120), year_made: cclip(b.year_made, 40),
+    condition: cclip(b.condition, 30), maker_name: cclip(b.maker_name, 120), tribe_affiliation: cclip(b.tribe_affiliation, 120), region: cclip(b.region, 120), year_made: cclip(b.year_made, 40),
     materials: cclip(b.materials, 300), dimensions: cclip(b.dimensions, 120), provenance: cclip(b.provenance, 1500), est_value: cclip(b.est_value, 60), notes: cclip(b.notes, 2000),
     hidden: ['1', 'true', 'on'].includes(String(b.hidden)) ? 1 : 0, record: JSON.stringify(buildRecord(b))
   };
@@ -4519,8 +4521,8 @@ app.post('/api/collector/items', requireCollector, itemUpload, (req, res) => {
   if (db.prepare('SELECT COUNT(*) c FROM collection_items WHERE owner_email=?').get(req.collector).c >= 300) return fail('Item limit reached.');
   if (col.visibility === 'public' && !f.hidden) { const why = screenProhibited(f.title, f.description, f.provenance, f.materials); if (why) return fail(why + ' Hide it or make the collection private.'); }
   const id = uuidv4();
-  db.prepare(`INSERT INTO collection_items (id,collection_id,owner_email,slug,title,category,description,design,condition,maker_name,tribe_affiliation,year_made,materials,dimensions,provenance,record,photos,est_value,notes,hidden) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .run(id, col.id, req.collector, `${slugify(f.title) || 'piece'}-${id.slice(0, 5)}`, f.title, f.category, f.description, f.design, f.condition, f.maker_name, f.tribe_affiliation, f.year_made, f.materials, f.dimensions, f.provenance, f.record, JSON.stringify(photos), f.est_value, f.notes, f.hidden);
+  db.prepare(`INSERT INTO collection_items (id,collection_id,owner_email,slug,title,category,description,design,condition,maker_name,tribe_affiliation,region,year_made,materials,dimensions,provenance,record,photos,est_value,notes,hidden) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(id, col.id, req.collector, `${slugify(f.title) || 'piece'}-${id.slice(0, 5)}`, f.title, f.category, f.description, f.design, f.condition, f.maker_name, f.tribe_affiliation, f.region, f.year_made, f.materials, f.dimensions, f.provenance, f.record, JSON.stringify(photos), f.est_value, f.notes, f.hidden);
   res.json({ success: true, id });
 });
 app.put('/api/collector/items/:id', requireCollector, itemUpload, (req, res) => {
@@ -4536,8 +4538,8 @@ app.put('/api/collector/items/:id', requireCollector, itemUpload, (req, res) => 
   if (!photos.length) return fail('A piece needs at least one photo.');
   const col = db.prepare('SELECT visibility FROM collections WHERE id=?').get(it.collection_id);
   if (col && col.visibility === 'public' && !f.hidden) { const why = screenProhibited(f.title, f.description, f.provenance, f.materials); if (why) return fail(why + ' Hide it or make the collection private.'); }
-  db.prepare('UPDATE collection_items SET title=?,category=?,description=?,design=?,condition=?,maker_name=?,tribe_affiliation=?,year_made=?,materials=?,dimensions=?,provenance=?,record=?,photos=?,est_value=?,notes=?,hidden=? WHERE id=?')
-    .run(f.title, f.category, f.description, f.design, f.condition, f.maker_name, f.tribe_affiliation, f.year_made, f.materials, f.dimensions, f.provenance, f.record, JSON.stringify(photos), f.est_value, f.notes, f.hidden, it.id);
+  db.prepare('UPDATE collection_items SET title=?,category=?,description=?,design=?,condition=?,maker_name=?,tribe_affiliation=?,region=?,year_made=?,materials=?,dimensions=?,provenance=?,record=?,photos=?,est_value=?,notes=?,hidden=? WHERE id=?')
+    .run(f.title, f.category, f.description, f.design, f.condition, f.maker_name, f.tribe_affiliation, f.region, f.year_made, f.materials, f.dimensions, f.provenance, f.record, JSON.stringify(photos), f.est_value, f.notes, f.hidden, it.id);
   removed.forEach(p => fs.unlink(path.join(uploadDir, path.basename(p)), () => {}));
   res.json({ success: true });
 });
@@ -4572,7 +4574,7 @@ app.post('/api/collector/describe', requireCollector, async (req, res) => {
         images.push({ type: 'image', source: { type: 'base64', media_type: mt, data: fs.readFileSync(fp).toString('base64') } });
       } catch (e) {}
     }
-    const facts = [['Everything the owner says they know (owner-stated)', cclip(b.know || '', 1500)], ['Title', b.title], ['Category', b.category], ['Maker (owner-stated)', b.maker_name], ['Tribe or pueblo (owner-stated)', b.tribe_affiliation], ['Year (owner-stated)', b.year_made], ['Materials (owner-stated)', b.materials], ['Dimensions', b.dimensions], ['Condition', b.condition], ['Provenance (owner-stated)', b.provenance]].filter(([, v]) => v).map(([k, v]) => `${k}: ${cclip(v, 400)}`).join('\n');
+    const facts = [['Region (owner-stated)', b.region], ['Everything the owner says they know (owner-stated)', cclip(b.know || '', 1500)], ['Title', b.title], ['Category', b.category], ['Maker (owner-stated)', b.maker_name], ['Tribe or pueblo (owner-stated)', b.tribe_affiliation], ['Year (owner-stated)', b.year_made], ['Materials (owner-stated)', b.materials], ['Dimensions', b.dimensions], ['Condition', b.condition], ['Provenance (owner-stated)', b.provenance]].filter(([, v]) => v).map(([k, v]) => `${k}: ${cclip(v, 400)}`).join('\n');
     const prompt = `You are drafting a catalog entry for a private collector's record of a Native American art piece.
 
 ${facts || 'No details provided.'}
@@ -4624,10 +4626,11 @@ app.post('/api/collector/analyze', requireCollector, analyzeUpload, async (req, 
     const ownerSize = cclip((req.body && req.body.dimensions) || '', 120);
     const ownerCat = cclip((req.body && req.body.category) || '', 60);
     const ownerKnow = cclip((req.body && req.body.know) || '', 1500);
+    const ownerBits = [['Artist or maker', req.body && req.body.maker_name], ['Tribe or pueblo', req.body && req.body.tribe_affiliation], ['Region', req.body && req.body.region], ['Condition', req.body && req.body.condition]].filter(x => x[1]).map(x => x[0] + ': ' + cclip(x[1], 120)).join('; ');
     const prompt = `You are helping a private collector record a Native American art piece from photos.
 
 Owner-stated size: ${ownerSize || 'not given'}. Owner-selected category: ${ownerCat || 'not given'}.
-Everything the owner says they know (treat as owner-stated, attribute with "the owner states", never as established fact): ${ownerKnow || 'nothing given'}. Use the owner's size for the value estimate. If the piece is a weaving, rug or textile and no size is given, leave estimated_value empty.
+Everything the owner says they know (treat as owner-stated, attribute with "the owner states", never as established fact): ${ownerKnow || 'nothing given'}. Other owner-stated details: ${ownerBits || 'none'}. Use the owner's size for the value estimate. If the piece is a weaving, rug or textile and no size is given, leave estimated_value empty.
 
 Write JSON only, with these keys:
 "title": a specific, catalog-style title of 6 to 12 words that names the object type, the style it appears consistent with, the dominant colors, and the main motif, plus the owner's size if given. Example: "Small pictorial weaving, Yei-style figures and corn, green on cream, 12 x 8 in". Never use a maker or tribe name. Never use generic wording like "woven textile" or "piece" when a specific type (rug, sampler, mat, wall hanging, jar, bowl, cuff, buckle) is clear.
