@@ -2336,7 +2336,16 @@ app.patch('/listings/:id', (req, res) => {
     if (size !== undefined) db.prepare("UPDATE listings SET size=? WHERE id=?").run(size, req.params.id);
     if (keywords !== undefined) db.prepare("UPDATE listings SET keywords=? WHERE id=?").run(keywords, req.params.id);
     if (title !== undefined && title.trim()) db.prepare("UPDATE listings SET title=? WHERE id=?").run(title.trim(), req.params.id);
-    if (description !== undefined) db.prepare("UPDATE listings SET description=? WHERE id=?").run(description, req.params.id);
+    {
+      const { dimensions, materials, condition, year_made } = req.body;
+      const bad = screenProhibited(title, description, dimensions, materials);
+      if (bad) return res.status(400).json({ error: bad });
+      if (description !== undefined) db.prepare("UPDATE listings SET description=? WHERE id=?").run(String(description).slice(0, 4000), req.params.id);
+      if (dimensions !== undefined) db.prepare("UPDATE listings SET dimensions=? WHERE id=?").run(String(dimensions).trim().slice(0, 120), req.params.id);
+      if (materials !== undefined) db.prepare("UPDATE listings SET materials=? WHERE id=?").run(String(materials).trim().slice(0, 200), req.params.id);
+      if (condition !== undefined && String(condition).trim()) db.prepare("UPDATE listings SET condition=? WHERE id=?").run(String(condition).trim().slice(0, 60), req.params.id);
+      if (year_made !== undefined) db.prepare("UPDATE listings SET year_made=? WHERE id=?").run(String(year_made).trim().slice(0, 60), req.params.id);
+    }
     // Allow seller to mark as sold (sold elsewhere) or reactivate (approved)
     if (status !== undefined && ['sold','approved','expired'].includes(status)) {
       let extra = '';

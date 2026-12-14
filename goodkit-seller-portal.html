@@ -976,6 +976,20 @@ function renderListings(listings){
         <button class="btn btn-primary btn-sm" onclick="saveListing('${l.id}')">Save</button>
         <button class="btn btn-outline btn-sm" onclick="toggleEdit('${l.id}')">Cancel</button>
       </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;"><div class="form-label" style="margin-bottom:4px;">Size (dimensions)</div>
+          <input class="form-input" type="text" id="edim-${l.id}" maxlength="120" value="${(l.dimensions||'').replace(/"/g,'&quot;')}" placeholder="e.g. 6 in tall × 7 in wide"></div>
+        <div style="flex:1;min-width:200px;"><div class="form-label" style="margin-bottom:4px;">Materials</div>
+          <input class="form-input" type="text" id="emat-${l.id}" maxlength="200" value="${(l.materials||'').replace(/"/g,'&quot;')}" placeholder="e.g. clay, natural pigments"></div>
+        <div style="flex:1;min-width:140px;"><div class="form-label" style="margin-bottom:4px;">Condition</div>
+          <input class="form-input" type="text" id="econ-${l.id}" maxlength="60" value="${(l.condition||'').replace(/"/g,'&quot;')}"></div>
+        <div style="flex:1;min-width:140px;"><div class="form-label" style="margin-bottom:4px;">Year or era</div>
+          <input class="form-input" type="text" id="eyr-${l.id}" maxlength="60" value="${(l.year_made||'').replace(/"/g,'&quot;')}" placeholder="e.g. 1970s"></div>
+      </div>
+      <div style="margin-top:10px;">
+        <div class="form-label" style="margin-bottom:4px;">Description</div>
+        <textarea class="form-input" id="edesc-${l.id}" rows="5" maxlength="4000" style="width:100%;">${(l.description||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea>
+      </div>
       <div style="margin-top:10px;">
         <div class="form-label" style="margin-bottom:4px;">Search keywords <span style="font-weight:400;color:var(--ink-soft);font-size:11px;">— helps buyers find this listing</span></div>
         <input class="form-input" type="text" id="ek-${l.id}" value="${(l.keywords||'').replace(/"/g,'&quot;')}" placeholder="e.g. squash blossom, turquoise, handspun, 1970s">
@@ -1025,10 +1039,15 @@ async function saveListing(id){
   const category=document.getElementById('ec-'+id)?.value;
   const size=document.getElementById('esv-'+id)?.value||'';
   const keywords=document.getElementById('ek-'+id)?.value||'';
+  const dimensions=document.getElementById('edim-'+id)?.value||'';
+  const materials=document.getElementById('emat-'+id)?.value||'';
+  const condition=document.getElementById('econ-'+id)?.value||'';
+  const year_made=document.getElementById('eyr-'+id)?.value||'';
+  const description=document.getElementById('edesc-'+id)?.value||'';
   if(!title){showToast('Title cannot be empty','error');return;}
   if(!price||Number(price)<1){showToast('Enter a valid price','error');return;}
   try{
-    const r=await fetch(API+'/listings/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:SESSION,title,price:Number(price),category,size,keywords})});
+    const r=await fetch(API+'/listings/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:SESSION,title,price:Number(price),category,size,keywords,dimensions,materials,condition,year_made,description})});
     const d=await r.json();
     if(!r.ok)throw new Error(d.error||'Error');
     showToast('Listing updated');
