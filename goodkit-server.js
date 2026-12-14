@@ -694,8 +694,9 @@ function calculateSplit(itemPriceCents, shippingCents, ccxCode, accountType, sel
   const isFounding    = sellerTier === 'founding';
   // pro_athlete: athlete lists own gear, same 85/15 as individual sellers
   // founding sellers: 90/10 regardless of account type (individual or shop)
-  const sellerPct     = isFounding ? 90 : (isShop ? 65 : (isProConsign ? 75 : 85));
-  const platformPct   = isFounding ? 10 : (isShop ? 35 : (isProConsign ? 25 : 15));
+  // Heirloom: shops pay the same flat 15% as individual sellers (85/15)
+  const sellerPct     = isFounding ? 90 : (isProConsign ? 75 : 85);
+  const platformPct   = isFounding ? 10 : (isProConsign ? 25 : 15);
   const totalCents    = itemPriceCents + shippingCents;
   const stripeFee     = Math.round(totalCents * 0.029 + 30);
   const platformFee   = Math.round(itemPriceCents * (platformPct / 100));
@@ -3364,6 +3365,9 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: `${SITE_URL}/sell-your-gear`, priority: '0.8', changefreq: 'monthly' },
       { loc: `${SITE_URL}/about`, priority: '0.5', changefreq: 'monthly' },
       { loc: `${SITE_URL}/blog`, priority: '0.8', changefreq: 'weekly' },
+      { loc: `${SITE_URL}/shops`, priority: '0.7', changefreq: 'weekly' },
+      { loc: `${SITE_URL}/for-shops`, priority: '0.7', changefreq: 'monthly' },
+      ...db.prepare("SELECT slug FROM shop_accounts WHERE COALESCE(status,'active')='active'").all().map(s => ({ loc: `${SITE_URL}/shop/${s.slug}`, priority: '0.7', changefreq: 'daily' })),
       ...BLOG_POSTS.map(p => ({ loc: `${SITE_URL}/blog/${p.slug}`, lastmod: p.date, priority: '0.7', changefreq: 'monthly' })),
       ...CATEGORY_GROUPS.map(g => ({
         loc: `${SITE_URL}/gear/${g.slug}`,
@@ -3513,7 +3517,7 @@ app.get('/shop/:slug/data', (req, res) => {
 });
 
 // GET /shop/:slug — public shop storefront HTML
-app.get('/shop/:slug', (req, res) => {
+app.get('/shop-legacy/:slug', (req, res) => {
   const { slug } = req.params;
   const shop = db.prepare('SELECT * FROM shop_accounts WHERE slug = ?').get(slug);
   if (!shop) return res.status(404).send('<h1>Shop not found</h1>');
@@ -3629,6 +3633,203 @@ app.get('/shop/:slug', (req, res) => {
 
   res.setHeader('Content-Type', 'text/html');
   res.send(html);
+});
+
+// ── HEIRLOOM SHOP STOREFRONTS ───────────────────────────────────────────────
+// Profile columns (safe no-ops if they already exist)
+[
+  `ALTER TABLE shop_accounts ADD COLUMN bio TEXT DEFAULT NULL`,
+  `ALTER TABLE shop_accounts ADD COLUMN tagline TEXT DEFAULT NULL`,
+  `ALTER TABLE shop_accounts ADD COLUMN banner_url TEXT DEFAULT NULL`,
+  `ALTER TABLE shop_accounts ADD COLUMN website TEXT DEFAULT NULL`,
+  `ALTER TABLE shop_accounts ADD COLUMN reviewed INTEGER DEFAULT 0`
+].forEach(sql => { try { db.exec(sql); } catch (e) {} });
+db.exec(`
+  CREATE TABLE IF NOT EXISTS shop_applications (
+    id TEXT PRIMARY KEY,
+    shop_name TEXT NOT NULL,
+    contact_name TEXT NOT NULL,
+    contact_email TEXT NOT NULL,
+    city TEXT, state TEXT, website TEXT,
+    shop_type TEXT, about TEXT, est_pieces TEXT,
+    attested INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'pending',
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+`);
+
+const escH = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const slugifyShop = s => String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50);
+const applyHits = new Map();
+
+// Public: apply to open a storefront
+app.post('/api/shop-apply', (req, res) => {
+  const ip = req.ip || 'x';
+  const now = Date.now();
+  const hits = (applyHits.get(ip) || []).filter(t => now - t < 3600000);
+  if (hits.length >= 5) return res.status(429).json({ error: 'Too many requests. Try again later.' });
+  hits.push(now); applyHits.set(ip, hits);
+  const b = req.body || {};
+  if (b.company_site) return res.json({ ok: true }); // honeypot
+  const shop_name = String(b.shop_name || '').trim().slice(0, 120);
+  const contact_name = String(b.contact_name || '').trim().slice(0, 120);
+  const contact_email = String(b.contact_email || '').trim().slice(0, 200);
+  if (!shop_name || !contact_name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact_email)) {
+    return res.status(400).json({ error: 'Shop name, your name and a valid email are required.' });
+  }
+  if (!b.attested) return res.status(400).json({ error: 'Please confirm the truthful-description statement.' });
+  db.prepare(`INSERT INTO shop_applications (id, shop_name, contact_name, contact_email, city, state, website, shop_type, about, est_pieces, attested)
+    VALUES (?,?,?,?,?,?,?,?,?,?,1)`).run(uuidv4(), shop_name, contact_name, contact_email,
+    String(b.city||'').slice(0,80), String(b.state||'').slice(0,40), String(b.website||'').slice(0,200),
+    String(b.shop_type||'').slice(0,60), String(b.about||'').slice(0,2000), String(b.est_pieces||'').slice(0,40));
+  res.json({ ok: true });
+});
+
+// Admin: list and approve applications
+app.get('/admin/shop-applications', (req, res) => {
+  const key = req.headers['x-admin-key'] || req.query.key;
+  if (key !== process.env.ADMIN_KEY) return res.status(401).json({ error: 'Unauthorized' });
+  res.json({ applications: db.prepare("SELECT * FROM shop_applications ORDER BY created_at DESC").all() });
+});
+app.post('/admin/shop-applications/:id/approve', async (req, res) => {
+  const key = req.headers['x-admin-key'] || req.query.key;
+  if (key !== process.env.ADMIN_KEY) return res.status(401).json({ error: 'Unauthorized' });
+  const a = db.prepare("SELECT * FROM shop_applications WHERE id=?").get(req.params.id);
+  if (!a) return res.status(404).json({ error: 'Not found' });
+  let slug = slugifyShop((req.body && req.body.slug) || a.shop_name) || ('shop-' + a.id.slice(0, 6));
+  if (db.prepare('SELECT id FROM shop_accounts WHERE slug=?').get(slug)) slug += '-' + a.id.slice(0, 4);
+  if (db.prepare('SELECT id FROM shop_accounts WHERE contact_email=?').get(a.contact_email)) return res.status(409).json({ error: 'A shop with this email already exists' });
+  const shopId = uuidv4();
+  db.prepare(`INSERT INTO shop_accounts (id, shop_name, slug, contact_name, contact_email, ship_city, ship_state, website, shop_type) VALUES (?,?,?,?,?,?,?,?,?)`)
+    .run(shopId, a.shop_name, slug, a.contact_name, a.contact_email, a.city || null, a.state || null, a.website || null, 'shop');
+  const sessionToken = uuidv4();
+  db.prepare(`INSERT INTO seller_sessions (id, token, email, created_at, used, account_type, shop_slug) VALUES (?, ?, ?, datetime('now'), 1, 'shop', ?)`)
+    .run(uuidv4(), sessionToken, a.contact_email, slug);
+  db.prepare("UPDATE shop_applications SET status='approved' WHERE id=?").run(a.id);
+  const loginLink = `${SITE_URL}/sell?token=${sessionToken}`;
+  try { await sendPartnerWelcome({ to: a.contact_email, recipientName: a.contact_name, entityName: a.shop_name, entityType: 'shop', loginLink }); } catch (e) { console.error('[shop approve] email failed:', e.message); }
+  res.json({ ok: true, shop_id: shopId, slug, storefront: `${SITE_URL}/shop/${slug}`, profile_editor: `${SITE_URL}/shop-profile?token=${sessionToken}`, login_link: loginLink });
+});
+
+// Shop self-service profile (token = the shop's seller session token)
+function shopFromToken(req) {
+  const token = req.headers['x-seller-token'] || req.query.token || (req.body && req.body.token);
+  if (!token) return null;
+  const s = db.prepare("SELECT * FROM seller_sessions WHERE token=? AND used=1 AND account_type='shop'").get(String(token));
+  if (!s) return null;
+  return db.prepare('SELECT * FROM shop_accounts WHERE slug=?').get(s.shop_slug) || null;
+}
+app.get('/shop-profile', (req, res) => res.sendFile(path.join(__dirname, 'shop-profile.html')));
+app.get('/for-shops', (req, res) => res.sendFile(path.join(__dirname, 'for-shops.html')));
+app.get('/api/shop/profile', (req, res) => {
+  const s = shopFromToken(req);
+  if (!s) return res.status(401).json({ error: 'Invalid link' });
+  res.json({ shop_name: s.shop_name, slug: s.slug, tagline: s.tagline || '', bio: s.bio || '', website: s.website || '', city: s.ship_city || '', state: s.ship_state || '', banner_url: s.banner_url || '', logo_url: s.logo_url || '', reviewed: !!s.reviewed });
+});
+app.put('/api/shop/profile', (req, res) => {
+  const s = shopFromToken(req);
+  if (!s) return res.status(401).json({ error: 'Invalid link' });
+  const b = req.body || {};
+  const clean = (v, n) => String(v == null ? '' : v).trim().slice(0, n) || null;
+  let site = clean(b.website, 200);
+  if (site && !/^https?:\/\//i.test(site)) site = 'https://' + site;
+  db.prepare('UPDATE shop_accounts SET tagline=?, bio=?, website=?, ship_city=?, ship_state=? WHERE id=?')
+    .run(clean(b.tagline, 140), clean(b.bio, 3000), site, clean(b.city, 80), clean(b.state, 40), s.id);
+  res.json({ ok: true, storefront: `${SITE_URL}/shop/${s.slug}` });
+});
+
+// Admin: mark shop reviewed, edit profile, bulk import drafts
+app.post('/admin/shops/:id/review', (req, res) => {
+  const key = req.headers['x-admin-key'] || req.query.key;
+  if (key !== process.env.ADMIN_KEY) return res.status(401).json({ error: 'Unauthorized' });
+  db.prepare('UPDATE shop_accounts SET reviewed=? WHERE id=?').run(req.body && req.body.reviewed === false ? 0 : 1, req.params.id);
+  res.json({ ok: true });
+});
+// Bulk import: JSON { rows: [{title, category, description, condition, price, weight_oz, photos:[/uploads/...]}] }
+// Rows are created as 'pending' drafts and go through the normal review queue.
+app.post('/admin/shops/:id/import', (req, res) => {
+  const key = req.headers['x-admin-key'] || req.query.key;
+  if (key !== process.env.ADMIN_KEY) return res.status(401).json({ error: 'Unauthorized' });
+  const shop = db.prepare('SELECT * FROM shop_accounts WHERE id=?').get(req.params.id);
+  if (!shop) return res.status(404).json({ error: 'Shop not found' });
+  const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows.slice(0, 200) : [];
+  const ins = db.prepare(`INSERT INTO listings (id, seller_name, seller_email, stripe_account_id, title, category, description, condition, price, weight_oz, photos, status)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?, 'pending')`);
+  let n = 0; const errors = [];
+  db.transaction(() => {
+    rows.forEach((r, i) => {
+      const title = String(r.title || '').trim();
+      const price = Math.round(parseFloat(r.price) * 100);
+      if (!title || !(price > 0)) { errors.push(`row ${i + 1}: title and price required`); return; }
+      const photos = (Array.isArray(r.photos) ? r.photos : []).filter(p => typeof p === 'string' && p.startsWith('/uploads/')).slice(0, 8);
+      ins.run(uuidv4(), shop.shop_name, shop.contact_email, shop.stripe_account_id || null, title.slice(0, 200),
+        String(r.category || '').slice(0, 80), String(r.description || '').slice(0, 5000), String(r.condition || 'Good').slice(0, 40),
+        price, parseInt(r.weight_oz) || 0, JSON.stringify(photos));
+      n++;
+    });
+  })();
+  res.json({ ok: true, created: n, errors });
+});
+
+// Public directory of active shops
+app.get('/shops', (req, res) => {
+  const shops = db.prepare("SELECT slug, shop_name, tagline, ship_city, ship_state, reviewed FROM shop_accounts WHERE COALESCE(status,'active')='active' ORDER BY reviewed DESC, shop_name").all();
+  const items = shops.map(s => `<a class="card" href="/shop/${escH(s.slug)}"><div class="k">${s.reviewed ? 'Heirloom reviewed' : 'Shop'}${s.ship_city ? ' · ' + escH(s.ship_city) + (s.ship_state ? ', ' + escH(s.ship_state) : '') : ''}</div><div class="t">${escH(s.shop_name)}</div><div class="d">${escH(s.tagline || 'Native American art on Heirloom Trades.')}</div></a>`).join('');
+  res.setHeader('Content-Type', 'text/html');
+  res.send(shopShell({
+    title: 'Galleries, Dealers and Trading Posts | Heirloom Trades',
+    desc: 'Browse galleries, dealers and trading posts selling Native American art on Heirloom Trades.',
+    url: `${SITE_URL}/shops`,
+    body: `<div class="wide"><div class="hero-index"><div class="eyebrow">Shops on Heirloom</div><h1>Galleries, dealers and trading posts</h1><p class="dek">Independent shops listing documented Native American art. <a href="/for-shops">Open your own storefront</a>.</p></div><div class="list"><div class="cards">${items || '<p class="dek">No shops yet.</p>'}</div></div></div>`
+  }));
+});
+
+function shopShell({ title, desc, url, body, ld, image }) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${escH(title)}</title><meta name="description" content="${escH(desc)}"><link rel="canonical" href="${escH(url)}">
+<meta name="theme-color" content="#2A2724"><meta property="og:type" content="website"><meta property="og:site_name" content="Heirloom Trades"><meta property="og:title" content="${escH(title)}"><meta property="og:description" content="${escH(desc)}"><meta property="og:url" content="${escH(url)}"><meta property="og:image" content="${escH(image || SITE_URL + '/og-image.png')}"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Italiana&display=swap"><link rel="stylesheet" href="/blog/blog.css">
+<style>.sh-top{padding:clamp(40px,6vw,80px) 0 24px}.sh-top .bio{max-width:44em;color:var(--mut)}.badge2{display:inline-block;border:1px solid var(--sand);color:var(--sand);font-size:10.5px;letter-spacing:.28em;text-transform:uppercase;padding:6px 12px;margin-bottom:16px}.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:clamp(14px,2vw,24px);padding:8px 0 clamp(40px,6vw,72px)}.pc{display:block;border:1px solid var(--line);background:var(--bg2);color:var(--tx);border-bottom:1px solid var(--line)}.pc:hover{border-color:var(--sand);color:var(--tx)}.pc .im{aspect-ratio:4/3;background:#1d1a17;overflow:hidden}.pc .im img{width:100%;height:100%;object-fit:cover;display:block}.pc .bd{padding:14px 16px 18px}.pc .tt{font-size:16px;line-height:1.35;margin-bottom:6px}.pc .mt{font-size:12.5px;color:var(--mut);margin-bottom:8px}.pc .pr{font-family:var(--disp);font-size:22px;color:var(--sand)}.pnote{font-size:14px;color:var(--mut);padding-bottom:40px}</style>
+${ld ? `<script type="application/ld+json">${ld}</script>` : ''}</head><body>
+<header class="bn"><a class="lg" href="/" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a><nav aria-label="Main"><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a></nav></header>
+<main>${body}</main>
+<footer class="bf"><img src="/logo-monogram.svg" alt="Heirloom Trades"><div class="l"><a href="/">Home</a><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/for-shops">For shops</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div><small>&copy; 2026 Heirloom Trades</small></footer></body></html>`;
+}
+
+// Shop storefront (server-rendered for SEO)
+app.get('/shop/:slug', (req, res, next) => {
+  const shop = db.prepare('SELECT * FROM shop_accounts WHERE slug = ?').get(req.params.slug);
+  if (!shop || (shop.status && shop.status !== 'active')) return res.status(404).send(shopShell({ title: 'Shop not found | Heirloom Trades', desc: 'This shop was not found.', url: `${SITE_URL}/shops`, body: '<div class="wrap"><div class="ahead"><h1>Shop not found</h1><p class="dek"><a href="/shops">Browse all shops</a></p></div></div>' }));
+  const sess = db.prepare("SELECT email FROM seller_sessions WHERE shop_slug = ? AND account_type = 'shop'").get(shop.slug);
+  const listings = sess ? db.prepare("SELECT id, title, category, condition, price, photos FROM listings WHERE seller_email = ? AND status = 'approved' ORDER BY created_at DESC LIMIT 120").all(sess.email) : [];
+  const url = `${SITE_URL}/shop/${shop.slug}`;
+  const place = [shop.ship_city, shop.ship_state].filter(Boolean).join(', ');
+  const cards = listings.map(l => {
+    let ph = []; try { ph = JSON.parse(l.photos || '[]'); } catch (e) {}
+    const slug = `${l.id}-${slugify(l.title)}`;
+    return `<a class="pc" href="/listing/${slug}"><div class="im">${ph[0] ? `<img src="${escH(ph[0])}" alt="${escH(l.title)}" loading="lazy">` : ''}</div><div class="bd"><div class="tt">${escH(l.title)}</div><div class="mt">${escH([l.category, l.condition].filter(Boolean).join(' · '))}</div><div class="pr">$${(l.price / 100).toFixed(2)}</div></div></a>`;
+  }).join('');
+  const ld = JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+    { '@type': 'Store', name: shop.shop_name, url, description: shop.tagline || `${shop.shop_name} sells Native American art on Heirloom Trades.`,
+      ...(shop.logo_url ? { image: shop.logo_url } : {}),
+      ...(place ? { address: { '@type': 'PostalAddress', addressLocality: shop.ship_city || undefined, addressRegion: shop.ship_state || undefined, addressCountry: 'US' } } : {}),
+      ...(shop.website ? { sameAs: [shop.website] } : {}) },
+    { '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL + '/' },
+      { '@type': 'ListItem', position: 2, name: 'Shops', item: SITE_URL + '/shops' },
+      { '@type': 'ListItem', position: 3, name: shop.shop_name, item: url } ] },
+    { '@type': 'ItemList', itemListElement: listings.map((l, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE_URL}/listing/${l.id}-${slugify(l.title)}`, name: l.title })) }
+  ] }).replace(/</g, '\\u003c');
+  const desc = (shop.tagline || `${shop.shop_name}${place ? ' in ' + place : ''} sells Native American art on Heirloom Trades.`) + ' Reviewed listings, seller-stated maker details and insured shipping.';
+  res.setHeader('Content-Type', 'text/html');
+  res.send(shopShell({
+    title: `${shop.shop_name}${place ? ' | ' + place : ''} | Native American Art | Heirloom Trades`,
+    desc: desc.slice(0, 300), url, ld, image: shop.banner_url || shop.logo_url || undefined,
+    body: `<div class="wide"><div class="sh-top">${shop.reviewed ? '<div class="badge2">Heirloom reviewed shop</div>' : ''}<div class="eyebrow">${escH(place || 'Shop on Heirloom Trades')}</div><h1>${escH(shop.shop_name)}</h1>${shop.tagline ? `<p class="dek">${escH(shop.tagline)}</p>` : ''}${shop.bio ? `<p class="bio">${escH(shop.bio).replace(/\n/g, '<br>')}</p>` : ''}${shop.website ? `<p class="meta"><a href="${escH(shop.website)}" rel="noopener nofollow" target="_blank">${escH(shop.website.replace(/^https?:\/\//, ''))}</a></p>` : ''}</div>
+${cards ? `<div class="pgrid">${cards}</div>` : '<p class="dek" style="padding-bottom:48px">No pieces listed yet. Check back soon.</p>'}
+<p class="pnote">Maker, tribe and age details are seller-stated unless marked verified. Heirloom does not certify authenticity. <a href="/blog/buying-native-american-art-legally">How the Indian Arts and Crafts Act protects buyers</a>.</p></div>`
+  }));
 });
 
 // Admin CORS preflight for /admin/shops
