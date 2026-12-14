@@ -37,12 +37,22 @@ fieldset{border:1px solid var(--line);padding:14px;display:grid;gap:14px;margin:
 .share{word-break:break-all;font-family:system-ui,sans-serif;font-size:14px}
 #printArea{display:none}
 @media print{
+ @page{margin:12mm}
  body>*:not(#printArea){display:none!important}
  body{background:#fff!important}
- #printArea{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;color:#111;font-family:Georgia,serif}
- .lbl{break-inside:avoid;border:1px dashed #888;padding:12px 14px;font-size:11.5pt;line-height:1.4;background:#fff}
- .lbl h3{font-size:15pt;margin:0 0 2px;font-weight:600}.lbl .sub{font-size:10pt;color:#444;margin-bottom:8px;font-style:italic}
- .lbl .r{display:flex;gap:8px;margin:2px 0}.lbl .r b{flex:0 0 28%;font-weight:600}.lbl .ft{margin-top:8px;font-size:8pt;color:#666}
+ #printArea{display:block!important;color:#1d1a17;font-family:Georgia,serif}
+ #printArea.tags{display:grid!important;grid-template-columns:1fr 1fr;gap:8mm 6mm}
+ .pl{break-inside:avoid;page-break-inside:avoid;border:1.5pt solid #1d1a17;padding:0;margin:0 0 8mm;background:#fbf7ee;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .pl .hd{display:flex;justify-content:space-between;background:#2A2724;color:#EDE6D8;padding:7pt 12pt;font-size:8pt;letter-spacing:.28em;text-transform:uppercase;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .pl .bd{display:flex;gap:14pt;padding:14pt 14pt 10pt}.pl .ph{flex:0 0 38%}.pl .ph img{width:100%;max-height:62mm;object-fit:cover;display:block;border:.75pt solid #1d1a17}
+ .pl .tx{flex:1;min-width:0}.pl h3{font-size:19pt;margin:0 0 2pt;font-weight:400;letter-spacing:.02em;text-transform:uppercase}
+ .pl .sub{font-style:italic;color:#4a443c;font-size:10.5pt;margin-bottom:6pt}.pl .rule{height:2pt;width:34pt;background:#B5603E;margin:6pt 0 8pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .pl .g{display:grid;grid-template-columns:auto 1fr;gap:2.5pt 10pt;font-size:9.5pt;line-height:1.35}.pl .g b{font-weight:600;color:#6b4a36;font-size:8pt;letter-spacing:.14em;text-transform:uppercase;padding-top:1.5pt}
+ .pl .ds{padding:0 14pt 10pt;font-size:10pt;line-height:1.5;color:#2a2622}
+ .pl .ft{border-top:.75pt solid #9a9084;padding:7pt 14pt;font-size:7.5pt;color:#5a5249;display:flex;justify-content:space-between;gap:10pt}
+ .wt{break-inside:avoid;border:1.25pt solid #1d1a17;background:#fbf7ee;padding:9pt 11pt;font-size:8.5pt;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .wt .k{font-size:6.5pt;letter-spacing:.26em;color:#B5603E;text-transform:uppercase;display:flex;justify-content:space-between}.wt h3{font-size:12.5pt;margin:4pt 0 1pt;font-weight:400;text-transform:uppercase;letter-spacing:.02em}
+ .wt .sub{font-style:italic;color:#4a443c;margin-bottom:4pt}.wt .l2{color:#2a2622}.wt .ft{margin-top:5pt;padding-top:4pt;border-top:.5pt solid #9a9084;font-size:6.5pt;color:#5a5249;word-break:break-all}
 }
 </style>
 </head>
@@ -106,6 +116,7 @@ fieldset{border:1px solid var(--line);padding:14px;display:grid;gap:14px;margin:
 <div class="modal" id="pm2" style="display:none"><div>
 <h2>Print labels</h2><p class="hint">Choose the pieces. Each label prints on its own card with cut lines. Use your browser's Print, then "Save as PDF" if you want a file.</p>
 <div id="plist" style="display:grid;gap:8px"></div>
+<label for="pfmt" style="display:block;margin:4px 0 2px">Label size</label><select id="pfmt"><option value="pl">Full placard (photo and all details)</option><option value="wt">Wall tag (small, to hang beside the piece)</option></select>
 <label class="ck"><input type="checkbox" id="pval"><span>Include estimated value on labels</span></label>
 <label class="ck"><input type="checkbox" id="pprov" checked><span>Include where it came from</span></label>
 <div class="bar" style="margin:0"><button class="btn fill sm" id="pgo">Print</button><button class="btn sm" id="pcl">Close</button></div>
@@ -187,11 +198,26 @@ $('prt').onclick=function(){var its=colItems();if(!its.length){alert('Add a piec
   $('plist').innerHTML=its.map(function(i){return '<label class="ck"><input type="checkbox" class="pk" value="'+i.id+'" checked><span>'+esc(i.title)+'</span></label>'}).join('');$('pm2').style.display=''};
 $('pcl').onclick=function(){$('pm2').style.display='none'};
 $('pgo').onclick=function(){var ids=Array.prototype.map.call(document.querySelectorAll('.pk:checked'),function(c){return c.value});if(!ids.length)return;
-  var val=$('pval').checked,prov=$('pprov').checked;
+  var val=$('pval').checked,prov=$('pprov').checked,fmt=$('pfmt').value,all=colItems();
+  var BASIS={signed:'Signed or hallmarked by the maker',paperwork:'Paperwork names the maker',bought_from_maker:'Bought directly from the maker',dealer:'Dealer or gallery attribution',family:'Family history only',unknown:'Maker unknown'};
+  var PAPER={none:'None',receipt:'Receipt or invoice',appraisal:'Appraisal',tag_catalog:'Gallery tag or catalog',certificate:'Certificate or letter',multiple:'More than one document'};
+  $('printArea').className=fmt==='wt'?'tags':'';
   $('printArea').innerHTML=ids.map(function(id){var i=S.items.filter(function(x){return x.id===id})[0],r=i.record||{};
-    function row(k,v){return v?'<div class="r"><b>'+k+'</b><span>'+esc(v)+'</span></div>':''}
-    var sub=[i.maker_name,i.tribe_affiliation].filter(Boolean).join(' \u00b7 ');
-    return '<div class="lbl"><h3>'+esc(i.title)+'</h3>'+(sub?'<div class="sub">'+esc(sub)+'</div>':'')+row('Type',i.category)+row('Year',i.year_made)+row('Materials',i.materials)+row('Design',i.design)+row('Size',i.dimensions)+row('Signature',r.signature)+row('Condition',i.condition)+(prov?row('Provenance',i.provenance):'')+(val?row('Est. value',i.est_value):'')+((i.description)?'<div class="r" style="margin-top:6px"><span>'+esc(i.description)+'</span></div>':'')+'<div class="ft">As stated by the owner. Not a certification of authenticity.</div></div>'}).join('');
+    var no=('000'+(all.map(function(x){return x.id}).indexOf(id)+1)).slice(-3);
+    var url=cur.visibility==='public'&&i.slug?location.origin+'/c/'+cur.slug+'/'+i.slug:location.origin;
+    var sub=[i.maker_name,i.tribe_affiliation].filter(Boolean).join(' · ');
+    var rep=r.repairs==='yes'?('Yes'+(r.repair_note?': '+r.repair_note:'')):(r.repairs==='none'?'None known':'');
+    function g(k,v){return v?'<b>'+k+'</b><span>'+esc(v)+'</span>':''}
+    if(fmt==='wt'){
+      return '<div class="wt"><div class="k"><span>Heirloom Trades</span><span>No. '+no+'</span></div><h3>'+esc(i.title)+'</h3>'+(sub?'<div class="sub">'+esc(sub)+' <small>(owner-stated)</small></div>':'<div class="sub">Maker unknown <small>(owner-stated)</small></div>')+
+       '<div class="l2">'+esc([i.year_made,i.materials].filter(Boolean).join(' · '))+'</div>'+(i.dimensions?'<div class="l2">'+esc(i.dimensions)+'</div>':'')+(i.condition?'<div class="l2">Condition: '+esc(i.condition)+'</div>':'')+(prov&&i.provenance?'<div class="l2">'+esc(i.provenance.slice(0,90))+'</div>':'')+
+       '<div class="ft">'+esc(cur.name)+' · '+esc(url.replace(/^https?:\/\//,''))+'</div></div>'}
+    return '<div class="pl"><div class="hd"><span>Heirloom Trades</span><span>'+esc(cur.name)+' · No. '+no+'</span></div><div class="bd">'+
+      (i.photos&&i.photos[0]?'<div class="ph"><img src="'+esc(i.photos[0])+'" alt=""></div>':'')+
+      '<div class="tx"><h3>'+esc(i.title)+'</h3><div class="sub">'+(sub?esc(sub):'Maker unknown')+' <small>(owner-stated)</small></div><div class="rule"></div><div class="g">'+
+      g('Type',i.category)+g('Era',i.year_made)+g('Materials',i.materials)+g('Design',i.design)+g('Size',i.dimensions)+g('Method',r.method)+g('Signature',r.signature)+g('Maker known by',BASIS[r.basis])+g('Condition',i.condition)+g('Repairs',rep)+g('Paperwork',PAPER[r.paperwork])+(prov?g('Provenance',i.provenance):'')+(val?g('Est. value',i.est_value):'')+
+      '</div></div></div>'+(i.description?'<div class="ds">'+esc(i.description)+'</div>':'')+
+      '<div class="ft"><span>Details are stated by the owner. Not a certification of authenticity.</span><span>'+esc(url.replace(/^https?:\/\//,''))+'</span></div></div>'}).join('');
   $('pm2').style.display='none';setTimeout(function(){window.print()},150)};
 boot();
 })();
