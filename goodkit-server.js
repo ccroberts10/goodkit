@@ -4578,7 +4578,8 @@ app.post('/api/collector/describe', requireCollector, async (req, res) => {
 ${facts || 'No details provided.'}
 
 Write JSON only, with these keys:
-"description": 2 to 4 plain sentences describing what is visible in the photos and what the owner states. Attribute maker, tribe, age and origin to the owner ("the owner states") and never present them as established.
+"title": a specific, catalog-style title of 6 to 12 words naming the object type, the style it appears consistent with, dominant colors and main motif, plus the owner's size if given. Never use a maker or tribe name or generic wording like "woven textile" when a specific type is clear.
+"description": 3 to 5 plain sentences: object type and scale (owner's size if given), colors, motifs and layout, visible construction details (weave, edge finish, tassels, stone setting, stamp work, firing marks) and visible condition. Use specific Southwest vocabulary where the photos support it and word style as "appears consistent with". Attribute maker, tribe, age and origin to the owner ("the owner states") and never present them as established.
 "design": one short phrase on the visible design, color and form (for example "Black-on-white fine-line geometric bands").
 "type": one short phrase on the type or style the piece appears to resemble, worded as "appears consistent with" and not as a firm identification.
 "questions": up to 3 short things the owner could check to document it better (signature on the base, construction, materials).
@@ -4594,7 +4595,7 @@ Rules: Do not say a piece is authentic, genuine, handmade by a named artist, or 
     const m = txt.match(/\{[\s\S]*\}/);
     if (!m) return res.status(502).json({ error: 'Could not draft a description. Please try again.' });
     const j = JSON.parse(m[0]);
-    res.json({ success: true, description: cclip(j.description, 1200), design: cclip(j.design, 200), type: cclip(j.type, 200), questions: Array.isArray(j.questions) ? j.questions.slice(0, 3).map(q => cclip(q, 160)) : [], used_photos: images.length });
+    res.json({ success: true, title: cclip(j.title, 140), description: cclip(j.description, 1200), design: cclip(j.design, 200), type: cclip(j.type, 200), questions: Array.isArray(j.questions) ? j.questions.slice(0, 3).map(q => cclip(q, 160)) : [], used_photos: images.length });
   } catch (err) { console.error('describe error', err.message); res.status(502).json({ error: 'Could not draft a description. Please try again.' }); }
 });
 

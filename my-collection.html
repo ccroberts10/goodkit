@@ -219,7 +219,7 @@ $('aif').onclick=async function(){var fl=$('photos').files;if(!$('dimensions').v
 $('ai').onclick=async function(){var f=$('ef');if($('description').value.trim()&&!confirm('Replace the current description with an AI draft?'))return;
   $('aih').textContent='Saving, then drafting. This takes a few seconds...';$('ai').disabled=true;
   try{var it=await saveItem();var r=await api('POST','/api/collector/describe',{title:$('title').value,category:$('category').value,maker_name:$('maker_name').value,tribe_affiliation:$('tribe_affiliation').value,year_made:$('year_made').value,materials:$('materials').value,dimensions:$('dimensions').value,condition:$('condition').value,provenance:$('provenance').value,photos:it.photos});
-    $('description').value=r.description;if(!$('design').value)$('design').value=r.design;
+    $('description').value=r.description;if(!$('design').value)$('design').value=r.design;if(r.title&&confirm('Also replace the title with: '+r.title+' ?'))$('title').value=r.title;
     $('aih').innerHTML='Draft ready'+(r.type?' (appears: '+esc(r.type)+')':'')+'. Check and edit it before saving.'+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'');say('em','')}catch(x){$('aih').textContent='Could not draft: '+x.message}$('ai').disabled=false};
 
 $('prt').onclick=function(){var its=colItems();if(!its.length){alert('Add a piece first.');return}
