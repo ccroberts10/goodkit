@@ -240,6 +240,12 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
   <div class="grid" id="recentGrid"><div class="empty">Loading…</div></div>
 </section>
 
+<section class="px sec" id="colSec" style="display:none">
+  <div class="sec-h"><h3>New in collections</h3><a href="/my-collection">Start yours</a></div>
+  <div class="grid" id="colGrid"></div>
+</section>
+
+
 <section class="px sec">
   <div class="sec-h"><h3>The Heirloom standard</h3></div>
   <div class="std">
@@ -303,6 +309,15 @@ async function loadRecent(){
   }catch(e){}
 }
 loadRecent();
+async function loadCols(){
+  try{
+    const d=await (await fetch(API+'/api/featured-collection')).json();
+    const it=(d.items||[]);if(!it.length)return;
+    document.getElementById('colSec').style.display='';
+    document.getElementById('colGrid').innerHTML=it.map(l=>`<a href="${esc(l.url)}" class="card"><div class="im"><img src="${esc(l.photo)}" alt="${esc(l.title)}" loading="lazy"></div><div class="c">${esc(l.category)}</div><div class="t">${esc(l.title)}</div><div class="p">From ${esc(l.owner)}'s collection</div></a>`).join('');
+  }catch(e){}
+}
+loadCols();
 document.addEventListener('click',e=>{const l=document.getElementById('links'),b=document.getElementById('burger');if(l.classList.contains('open')&&!l.contains(e.target)&&!b.contains(e.target))l.classList.remove('open');});
 </script><script>if("serviceWorker"in navigator){navigator.serviceWorker.register("/sw.js");}</script>
 <script>(function(){var sl=document.querySelectorAll('.hero-img .slide');if(sl.length<2)return;var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;if(reduce)return;sl.forEach(function(el){var u=el.getAttribute('data-src');if(u){var im=new Image();im.onload=function(){el.style.backgroundImage="url("+u+")"};im.src=u}});var i=0;setInterval(function(){sl[i].classList.remove('on');i=(i+1)%sl.length;sl[i].classList.add('on')},6500)})();</script>

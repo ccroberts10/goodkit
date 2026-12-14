@@ -4677,6 +4677,19 @@ app.get('/collections', (req, res) => {
   }));
 });
 function colNotFound() { return shopShell({ title: 'Collection not found | Heirloom Trades', desc: 'This collection was not found.', url: `${SITE_URL}/collections`, body: '<div class="wrap"><div class="ahead"><h1>Not found</h1><p class="dek">This collection is private or does not exist. <a href="/collections">Browse shared collections</a>.</p></div></div>' }); }
+app.get('/api/featured-collection', (req, res) => {
+  try {
+    const rows = db.prepare("SELECT i.title, i.category, i.slug AS islug, i.photos, c.slug AS cslug, c.owner_email FROM collection_items i JOIN collections c ON c.id=i.collection_id WHERE c.visibility='public' AND i.hidden=0 ORDER BY i.created_at DESC LIMIT 24").all();
+    const out = [];
+    for (const r of rows) {
+      let ph = []; try { ph = JSON.parse(r.photos || '[]'); } catch (e) {}
+      if (!ph.length) continue;
+      out.push({ title: r.title, category: r.category, photo: ph[0], url: `/c/${r.cslug}/${r.islug}`, owner: colOwnerName(r.owner_email) });
+      if (out.length >= 4) break;
+    }
+    res.set('Cache-Control', 'public, max-age=120').json({ items: out });
+  } catch (e) { res.json({ items: [] }); }
+});
 app.get('/c/:slug', (req, res) => {
   const c = db.prepare("SELECT * FROM collections WHERE slug=? AND visibility='public'").get(req.params.slug);
   if (!c) return res.status(404).send(colNotFound());
