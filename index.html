@@ -157,6 +157,8 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 .hero-wrap .big{font-size:clamp(40px,6vw,104px);padding:0 0 22px}
 @media(max-width:860px){.big{font-size:clamp(40px,11vw,64px);padding-bottom:20px}.hero-cta .btn{padding:17px 24px}}
 .logo{font-size:clamp(24px,2.6vw,36px)}
+.logo img{display:block;height:clamp(52px,5.2vw,76px);width:auto;margin-left:-8%}
+.f-mono-img{width:clamp(96px,9vw,132px);height:auto;flex:none;margin-left:-10px}
 .hero-img .slide{position:absolute;inset:0;background-size:cover;background-position:center 45%;opacity:0;transition:opacity 1.8s ease-in-out}
 .hero-img .slide.on{opacity:1}
 .hero-img::before{z-index:1}
@@ -168,7 +170,7 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 <body>
 <header class="top px">
   <nav class="nav">
-    <a href="/" class="logo">Heirloom<small>Trades</small></a>
+    <a href="/" class="logo" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a>
     <div class="links" id="links"><a href="/marketplace">Collection</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a><a href="/portal">Seller login</a></div>
     <button class="burger" id="burger" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('open')"><span></span><span></span><span></span></button>
   </nav>
@@ -257,7 +259,7 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
     <div><a href="/portal">Seller login</a><a href="mailto:marketplace@heirloomtrades.com">Contact</a></div>
     <div><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
   </div>
-  <div class="f-bot"><div class="f-mono">H</div>
+  <div class="f-bot"><img class="f-mono-img" src="/logo-monogram.svg" alt="Heirloom Trades">
     <div class="f-orn" aria-hidden="true">
       <svg viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4,140V50A46,46 0 0 1 96,50V140"/><path d="M26,140V50A24,24 0 0 1 74,50V140" opacity=".5"/></svg>
       <svg viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4,140V50A46,46 0 0 1 96,50V140"/><path d="M26,140V50A24,24 0 0 1 74,50V140" opacity=".5"/></svg>
