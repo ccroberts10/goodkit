@@ -4627,13 +4627,13 @@ app.post('/api/collector/analyze', requireCollector, analyzeUpload, async (req, 
 Owner-stated size: ${ownerSize || 'not given'}. Owner-selected category: ${ownerCat || 'not given'}. Use the owner's size for the value estimate. If the piece is a weaving, rug or textile and no size is given, leave estimated_value empty.
 
 Write JSON only, with these keys:
-"title": a short plain title of what is visible (for example "Painted pottery jar with geometric bands"). No maker or tribe names.
+"title": a specific, catalog-style title of 6 to 12 words that names the object type, the style it appears consistent with, the dominant colors, and the main motif, plus the owner's size if given. Example: "Small pictorial weaving, Yei-style figures and corn, green on cream, 12 x 8 in". Never use a maker or tribe name. Never use generic wording like "woven textile" or "piece" when a specific type (rug, sampler, mat, wall hanging, jar, bowl, cuff, buckle) is clear.
 "category": exactly one of: ${COL_CATS.join(' | ')}. Use "Other" if unsure.
 "materials": what the piece appears to be made of, hedged ("appears to be silver with turquoise"). Empty string if unclear.
 "design": one short phrase on the visible design, color and form.
 "marks": text or symbols you can see stamped, signed or written on the piece, transcribed literally and described as "appears to read". Empty string if none visible. Never identify who the mark belongs to.
 "condition_note": one short sentence on visible wear, chips, cracks or repairs. Empty string if not visible.
-"description": 2 to 3 plain sentences on what is visible. Do not state a maker, tribe, age or origin.
+"description": 3 to 5 plain sentences a collector would find useful: object type and approximate scale (owner's size if given), colors, motifs and layout, construction details you can see (weave or tight even weave, edge finish, tassels or fringe, stone setting, bezel, stamp work, firing marks), and visible condition. Use specific Southwest vocabulary where the photos support it (for example Yei-style, pictorial, banded, storm pattern, eye dazzler, overlay, repousse, bezel-set, sunburst stamp work, polychrome, black-on-white) and word style as "appears consistent with". Do not state a maker, tribe, age or origin.
 "estimated_value": a deliberately wide, rough US dollar range for private record-keeping only, based on what is visible (type, size, materials, condition), for example "$150 to $400". Use an empty string if the photos do not support any estimate. This is not an appraisal and must not assume a named maker.
 "questions": up to 3 short things the owner could check or photograph to document it better.
 
