@@ -657,6 +657,7 @@ async function loadDash(tok){
     renderMessages(d.threads||[], d.listings||[]);
     renderSales(d.sales||[]);
     if(d.stats) renderStatTiles(d.stats);
+    try{applyPrefill();}catch(e){}
     if((d.sales||[]).some(x=>x.needs_packing)){ try{switchTab('sales');}catch(e){} }
     loadCommunities();
   }catch(e){showLogin();}
@@ -1810,6 +1811,30 @@ function provTpl(k){
   if(el.value.trim() && !confirm('Replace what you wrote with this starter?'))return;
   el.value=T[k]||'';
   el.focus();
+}
+
+async function applyPrefill(){
+  var raw=null;try{raw=localStorage.getItem('hl_prefill');}catch(e){}
+  if(!raw)return;
+  var d;try{d=JSON.parse(raw);}catch(e){try{localStorage.removeItem('hl_prefill');}catch(_){}return;}
+  try{localStorage.removeItem('hl_prefill');}catch(e){}
+  if(!d||!d.t||Date.now()-d.t>2*3600*1000)return;
+  var set=function(id,v){var el=document.getElementById(id);if(el&&v)el.value=v;};
+  set('newTitle',d.title);set('newDesc',d.description);set('newMaker',d.maker);set('newTribe',d.tribe);
+  set('newYear',d.year);set('newMaterials',d.materials);set('newDimensions',d.dimensions);set('newProvenance',d.provenance);
+  var pick=function(id,v){var el=document.getElementById(id);if(!el||!v)return;for(var o of el.options){if(o.text.trim().toLowerCase()===String(v).trim().toLowerCase()){el.value=o.value;return;}}};
+  pick('newCat',d.category);pick('newCond',d.condition);
+  try{if(typeof updateSizeField==='function')updateSizeField();}catch(e){}
+  switchTab('create');
+  try{wzGo(1);}catch(e){}
+  var got=0;
+  for(var u of (d.photos||[])){
+    try{var r=await fetch(u);if(!r.ok)continue;var b=await r.blob();
+      if(!b.type.startsWith('image/'))continue;
+      photoFiles.push(new File([b],'photo'+(++got)+'.jpg',{type:b.type}));}catch(e){}
+  }
+  if(got)renderPreviews();
+  showToast('Details copied from your collection. Check them, set a price, and list.');
 }
 </script>
 </body>
