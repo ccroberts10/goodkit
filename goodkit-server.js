@@ -4257,7 +4257,7 @@ app.get('/stories', (req, res) => {
     title: 'Stories of Native American Art | Heirloom Trades',
     desc: 'Owners share the Native American art they hold and the stories behind it: pottery, weavings, jewelry and baskets, with maker and provenance details as the owners know them.',
     url: `${SITE_URL}/stories`,
-    body: `<div class="wide"><div class="hero-index"><div class="eyebrow">Stories</div><h1>The pieces people keep, and why</h1><p class="dek">Owners share the Native American art they hold and what they know about it. <a href="/share-art">Share yours</a>.</p></div>${cards ? `<div class="pgrid">${cards}</div>` : '<p class="dek" style="padding-bottom:48px">The first stories are coming soon. <a href="/share-art">Be the first to share a piece</a>.</p>'}<p class="pnote">Details are as stated by each owner. Heirloom does not certify authenticity.</p></div>`
+    body: `<div class="wide"><div class="hero-index"><div class="eyebrow">Stories</div><h1>The pieces people keep, and why</h1><p class="dek">Owners share the Native American art they hold and what they know about it. <a href="/share-art">Share a piece</a> or <a href="/collections">browse whole collections</a>.</p></div>${cards ? `<div class="pgrid">${cards}</div>` : '<p class="dek" style="padding-bottom:48px">The first stories are coming soon. <a href="/share-art">Be the first to share a piece</a>.</p>'}<p class="pnote">Details are as stated by each owner. Heirloom does not certify authenticity.</p></div>`
   }));
 });
 
@@ -4573,7 +4573,7 @@ app.get('/collections', (req, res) => {
     title: 'Collector Collections of Native American Art | Heirloom Trades',
     desc: 'Browse collections of Native American art shared by collectors: pottery, weavings, jewelry and baskets, with the story and details of each piece.',
     url: `${SITE_URL}/collections`,
-    body: `<div class="wide"><div class="hero-index"><div class="eyebrow">Collections</div><h1>Collections shared by collectors</h1><p class="dek">Browse what other collectors hold and talk about the art. <a href="/my-collection">Start your own collection</a>, private or shared.</p></div>${cards ? `<div class="pgrid">${cards}</div>` : '<p class="dek" style="padding-bottom:48px">No shared collections yet. <a href="/my-collection">Be the first to share yours</a>.</p>'}<p class="pnote">Details are as stated by each owner. Heirloom does not certify authenticity.</p></div>`
+    body: `<div class="wide"><div class="hero-index"><div class="eyebrow">Collections</div><h1>Collections shared by collectors</h1><p class="dek">Browse what other collectors hold and talk about the art. <a href="/my-collection">Start your own collection</a>, private or shared. Or read <a href="/stories">featured stories</a> about single pieces.</p></div>${cards ? `<div class="pgrid">${cards}</div>` : '<p class="dek" style="padding-bottom:48px">No shared collections yet. <a href="/my-collection">Be the first to share yours</a>.</p>'}<p class="pnote">Details are as stated by each owner. Heirloom does not certify authenticity.</p></div>`
   }));
 });
 function colNotFound() { return shopShell({ title: 'Collection not found | Heirloom Trades', desc: 'This collection was not found.', url: `${SITE_URL}/collections`, body: '<div class="wrap"><div class="ahead"><h1>Not found</h1><p class="dek">This collection is private or does not exist. <a href="/collections">Browse shared collections</a>.</p></div></div>' }); }
