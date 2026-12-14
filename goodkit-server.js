@@ -4630,9 +4630,10 @@ Write JSON only, with these keys:
 "marks": text or symbols you can see stamped, signed or written on the piece, transcribed literally and described as "appears to read". Empty string if none visible. Never identify who the mark belongs to.
 "condition_note": one short sentence on visible wear, chips, cracks or repairs. Empty string if not visible.
 "description": 2 to 3 plain sentences on what is visible. Do not state a maker, tribe, age or origin.
+"estimated_value": a deliberately wide, rough US dollar range for private record-keeping only, based on what is visible (type, size, materials, condition), for example "$150 to $400". Use an empty string if the photos do not support any estimate. This is not an appraisal and must not assume a named maker.
 "questions": up to 3 short things the owner could check or photograph to document it better.
 
-Rules: Never say a piece is authentic, genuine, handmade by a named artist, or valuable. Do not give prices. Do not guess a maker, tribe, date or provenance. If photos are unclear, say what cannot be determined. No hype words. Return valid JSON and nothing else.`;
+Rules: Never say a piece is authentic, genuine, handmade by a named artist, or valuable. Give a price only in estimated_value and nowhere else. Do not guess a maker, tribe, date or provenance. If photos are unclear, say what cannot be determined. No hype words. Return valid JSON and nothing else.`;
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 900, messages: [{ role: 'user', content: [...images, { type: 'text', text: prompt }] }] })
@@ -4645,7 +4646,7 @@ Rules: Never say a piece is authentic, genuine, handmade by a named artist, or v
     const j = JSON.parse(m[0]);
     const prohibited = screenProhibited(j.title, j.description, j.materials);
     if (prohibited) return res.status(422).json({ error: 'This piece cannot be recorded here. ' + prohibited });
-    res.json({ success: true, title: cclip(j.title, 140), category: COL_CATS.includes(j.category) ? j.category : '', materials: cclip(j.materials, 300), design: cclip(j.design, 200), marks: cclip(j.marks, 200), condition_note: cclip(j.condition_note, 200), description: cclip(j.description, 1000), questions: Array.isArray(j.questions) ? j.questions.slice(0, 3).map(q => cclip(q, 160)) : [], used_photos: images.length });
+    res.json({ success: true, title: cclip(j.title, 140), category: COL_CATS.includes(j.category) ? j.category : '', materials: cclip(j.materials, 300), design: cclip(j.design, 200), marks: cclip(j.marks, 200), condition_note: cclip(j.condition_note, 200), description: cclip(j.description, 1000), estimated_value: cclip(j.estimated_value, 60), questions: Array.isArray(j.questions) ? j.questions.slice(0, 3).map(q => cclip(q, 160)) : [], used_photos: images.length });
   } catch (err) { cleanup(); console.error('analyze error', err.message); res.status(502).json({ error: 'Could not read the photos. Please try again.' }); }
 });
 

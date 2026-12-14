@@ -212,7 +212,8 @@ $('aif').onclick=async function(){var fl=$('photos').files;if(!fl.length){$('aif
     if(r.category&&!$('category').value)$('category').value=r.category;
     var d=r.description||'';if(r.marks)d+=(d?' ':'')+'Marks that appear to read: '+r.marks+'.';if(r.condition_note)d+=(d?' ':'')+r.condition_note;
     put('description',d);
-    $('aifh').innerHTML='Filled the blank boxes from '+r.used_photos+' photo'+(r.used_photos>1?'s':'')+'. Check everything, then add what you know (maker, tribe, year).'+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'')}
+    var ev=false;if(r.estimated_value&&!$('est_value').value.trim()){$('est_value').value=r.estimated_value;ev=true}
+    $('aifh').innerHTML='Filled the blank boxes from '+r.used_photos+' photo'+(r.used_photos>1?'s':'')+'. Check everything, then add what you know (maker, tribe, year).'+(ev?'<br>Private value range is a rough AI guess, not an appraisal. Only you can see it.':'')+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'')}
   catch(x){$('aifh').textContent='Could not read the photos: '+x.message}$('aif').disabled=false};
 $('ai').onclick=async function(){var f=$('ef');if($('description').value.trim()&&!confirm('Replace the current description with an AI draft?'))return;
   $('aih').textContent='Saving, then drafting. This takes a few seconds...';$('ai').disabled=true;
