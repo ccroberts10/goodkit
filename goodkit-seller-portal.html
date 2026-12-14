@@ -438,6 +438,13 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
         <div class="form-group">
           <label class="form-label">Provenance <span style="font-weight:400;color:var(--danger,#c0392b);font-size:12px;">required</span></label>
           <textarea class="form-textarea" id="newProvenance" placeholder="Where did this piece come from? Who bought it, where, and when? Mention any receipt, certificate, gallery tag, or family history you can document." style="min-height:90px;" required></textarea>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+            <span style="font-size:11px;color:var(--ink-soft);width:100%;">Tap one to start, then fill in the blanks:</span>
+            <button type="button" class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick="provTpl('bought')">I bought it</button>
+            <button type="button" class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick="provTpl('inherited')">Inherited</button>
+            <button type="button" class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick="provTpl('gift')">Gift</button>
+            <button type="button" class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick="provTpl('estate')">Estate or auction</button>
+          </div>
           <div style="font-size:11px;color:var(--ink-soft);margin-top:4px;">Every listing is reviewed by hand before it goes live. Maker details show as seller-stated until verified.</div>
         </div>
         <div class="form-group" style="border:1px solid var(--border);border-radius:8px;padding:14px 14px 4px;background:var(--surface);">
@@ -1790,6 +1797,20 @@ function copyShareLink(url) {
     showToast('Link copied!','success');
   });
 }
-</script><script>if("serviceWorker"in navigator){navigator.serviceWorker.register("/sw.js");}</script>
+</script><script>if("serviceWorker"in navigator){navigator.serviceWorker.register("/sw.js");}
+function provTpl(k){
+  var T={
+    bought:"I bought this piece from [seller, gallery or trading post] in [city, state] around [year]. I paid [amount, optional]. I have [a receipt / a tag / nothing in writing]. It has been in my collection since.",
+    inherited:"This piece came to me from [family member] who acquired it in [place] around [year]. It has been in our family for [number] years. What I know about the maker is [what you were told, or unknown].",
+    gift:"This piece was given to me by [person] in [year]. They told me it came from [place or maker, if known]. I have [any paperwork / no paperwork].",
+    estate:"I bought this at [estate sale / auction house / shop] in [city, state] around [year]. The seller said [what they told you about it, or nothing]. I have [lot tag or receipt / no paperwork]."
+  };
+  var el=document.getElementById('newProvenance');
+  if(!el)return;
+  if(el.value.trim() && !confirm('Replace what you wrote with this starter?'))return;
+  el.value=T[k]||'';
+  el.focus();
+}
+</script>
 </body>
 </html>
