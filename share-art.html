@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Share Your Native American Art and Its Story | Heirloom Trades</title>
+<meta name="description" content="Own a piece of Native American art? Share photos and the story behind it, with maker, materials and provenance as you know them. Not for sale unless you choose.">
+<link rel="canonical" href="https://heirloomtrades.com/share-art">
+<meta name="theme-color" content="#2A2724">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Heirloom Trades"><meta property="og:title" content="Share your art and its story"><meta property="og:description" content="Post a piece you own and tell its story."><meta property="og:url" content="https://heirloomtrades.com/share-art"><meta property="og:image" content="https://heirloomtrades.com/og-image.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Italiana&display=swap">
+<link rel="stylesheet" href="/blog/blog.css">
+<style>
+form{display:grid;gap:18px;margin-top:8px}
+label{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--sand);display:block;margin-bottom:6px}
+input,select,textarea{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--tx);font:inherit;font-size:17px;padding:13px 14px;border-radius:0}
+textarea{min-height:170px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--sand)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+fieldset{border:1px solid var(--line);padding:18px 16px;display:grid;gap:16px;margin:0}
+legend{font-family:var(--disp);font-size:22px;padding:0 8px}
+.ck{display:flex;gap:12px;align-items:flex-start;font-size:15px;letter-spacing:0;text-transform:none;color:var(--tx);line-height:1.5}
+.ck input{width:auto;margin-top:4px}
+.hint{font-size:13px;color:var(--mut);margin-top:6px}
+button.btn{cursor:pointer;font-family:inherit;margin:0}
+#msg{font-size:16px;margin-top:10px}
+.hp{position:absolute;left:-9999px;opacity:0}
+</style>
+</head>
+<body>
+<header class="bn"><a class="lg" href="/" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a><nav aria-label="Main"><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a></nav></header>
+<main><div class="wrap">
+<div class="ahead"><div class="eyebrow">Stories</div><h1>Share your art and its story</h1><p class="dek">Tell us about a piece you own: who made it, where it came from, why you kept it. Approved stories are published for others to read. Nothing is for sale unless you choose to consign it later.</p></div>
+<article class="art">
+<form id="f" novalidate>
+<div class="hp"><label>Leave blank</label><input name="company_site" tabindex="-1" autocomplete="off"></div>
+<fieldset><legend>The piece</legend>
+<div><label for="title">Title</label><input id="title" name="title" maxlength="140" placeholder="Acoma jar from my grandmother's shelf" required></div>
+<div class="row">
+<div><label for="category">Category</label><select id="category" name="category" required><option value="">Select</option><option>Acoma Pottery</option><option>Hopi Pottery</option><option>Santa Clara Pottery</option><option>San Ildefonso Pottery</option><option>Zuni Pottery</option><option>Micaceous Pottery</option><option>Other Pueblo Pottery</option><option>Bracelets &amp; Cuffs</option><option>Rings</option><option>Necklaces</option><option>Earrings</option><option>Zuni Inlay &amp; Needlepoint</option><option>Heishi &amp; Beadwork Jewelry</option><option>Concho Belts &amp; Buckles</option><option>Navajo Rugs</option><option>Navajo Weavings</option><option>Blankets &amp; Textiles</option><option>Baskets</option><option>Katsina Carvings</option><option>Fetishes &amp; Carvings</option><option>Paintings</option><option>Prints &amp; Drawings</option><option>Beadwork</option><option>Other</option></select></div>
+<div><label for="condition">Condition</label><select id="condition" name="condition"><option value="">Select</option><option>Excellent</option><option>Good</option><option>Fair</option></select></div>
+</div>
+<div><label for="photos">Photos (up to 6)</label><input id="photos" name="photos" type="file" accept="image/*" multiple required><div class="hint">Front, back, base or signature, and any damage.</div></div>
+</fieldset>
+<fieldset><legend>The story</legend>
+<div><label for="story">Tell the story</label><textarea id="story" name="story" maxlength="6000" placeholder="How it came to you, who owned it before, what you remember about it." required></textarea></div>
+<div><label for="provenance">How did it come to you?</label><input id="provenance" name="provenance" maxlength="300" placeholder="Inherited from my grandmother, bought at a trading post in 1978" required><div class="hint">If you do not know the maker or history, say so.</div></div>
+</fieldset>
+<fieldset><legend>What you know about it</legend>
+<div class="row">
+<div><label for="maker_name">Maker (if known)</label><input id="maker_name" name="maker_name" maxlength="120"></div>
+<div><label for="tribe_affiliation">Tribe or pueblo (if known)</label><input id="tribe_affiliation" name="tribe_affiliation" maxlength="120"></div>
+</div>
+<div class="row">
+<div><label for="year_made">Year or era</label><input id="year_made" name="year_made" maxlength="40" placeholder="1970s"></div>
+<div><label for="dimensions">Dimensions</label><input id="dimensions" name="dimensions" maxlength="120" placeholder='9" tall x 8" wide'></div>
+</div>
+<div><label for="materials">Materials</label><input id="materials" name="materials" maxlength="300" placeholder="Clay, mineral paint"></div>
+</fieldset>
+<fieldset><legend>Heirloom Record</legend>
+<div><label for="rec_basis">How do you know who made it?</label><select id="rec_basis" name="rec_basis"><option value="">Select (needed if you named a maker)</option><option value="signed">Signed or hallmarked by the maker</option><option value="paperwork">Paperwork names the maker</option><option value="bought_from_maker">Bought directly from the maker</option><option value="dealer">Dealer or gallery attribution</option><option value="family">Family history only</option><option value="unknown">Maker unknown</option></select></div>
+<div class="row">
+<div><label for="rec_signature">Signature or mark</label><input id="rec_signature" name="rec_signature" maxlength="120"></div>
+<div><label for="rec_method">How it was made</label><input id="rec_method" name="rec_method" maxlength="120" placeholder="Hand coiled, stone polished"></div>
+</div>
+<div class="row">
+<div><label for="rec_paperwork">Paperwork you have</label><select id="rec_paperwork" name="rec_paperwork" required><option value="">Select</option><option value="none">None</option><option value="receipt">Receipt or invoice</option><option value="appraisal">Appraisal</option><option value="tag_catalog">Gallery tag or catalog</option><option value="certificate">Certificate or letter</option><option value="multiple">More than one document</option></select></div>
+<div><label for="rec_repairs">Repairs or restoration?</label><select id="rec_repairs" name="rec_repairs" required><option value="">Select</option><option value="none">None that I know of</option><option value="yes">Yes</option></select></div>
+</div>
+<div id="repairWrap" style="display:none"><label for="rec_repair_note">Describe the repair</label><input id="rec_repair_note" name="rec_repair_note" maxlength="200"></div>
+</fieldset>
+<fieldset><legend>About you</legend>
+<div class="row">
+<div><label for="owner_name">Your name</label><input id="owner_name" name="owner_name" maxlength="80" autocomplete="name" required></div>
+<div><label for="display_name">Name to show (optional)</label><input id="display_name" name="display_name" maxlength="60" placeholder="First name only is fine"></div>
+</div>
+<div><label for="owner_email">Your email</label><input id="owner_email" name="owner_email" type="email" autocomplete="email" required><div class="hint">Never shown publicly.</div></div>
+<label class="ck"><input type="checkbox" name="open_to_sell" value="1"><span>I might want to sell or consign this piece someday. Keep me in mind.</span></label>
+<label class="ck"><input type="checkbox" name="consent" value="1" required><span>I own this piece, the photos are mine, and I agree to Heirloom publishing this story and my photos after review.</span></label>
+</fieldset>
+<div><button class="btn fill" type="submit">Submit for review</button><div id="msg" role="status"></div></div>
+</form>
+<div class="note">We review every story before it goes live. Maker, tribe and age details are shown as stated by you. Heirloom does not certify authenticity. We do not publish eagle or other protected bird feathers, human remains or burial items, or sacred and ceremonial objects.</div>
+</article></div></main>
+<footer class="bf"><img src="/logo-monogram.svg" alt="Heirloom Trades"><div class="l"><a href="/">Home</a><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div><small>&copy; 2026 Heirloom Trades</small></footer>
+<script>
+var rp=document.getElementById('rec_repairs');
+rp.addEventListener('change',function(){document.getElementById('repairWrap').style.display=rp.value==='yes'?'':'none';});
+document.getElementById('f').addEventListener('submit',async function(e){
+  e.preventDefault();
+  var m=document.getElementById('msg'),f=e.target;
+  if(f.company_site.value)return;
+  if(!f.checkValidity()){f.reportValidity();return;}
+  if(f.photos.files.length>6){m.style.color='#E0A18A';m.textContent='Please choose 6 photos or fewer.';return;}
+  m.style.color='';m.textContent='Uploading...';
+  var btn=f.querySelector('button');btn.disabled=true;
+  try{
+    var r=await fetch('/api/share-art',{method:'POST',body:new FormData(f)});
+    var j=await r.json();
+    if(r.ok){f.reset();m.textContent=j.message||'Thank you.';window.scrollTo({top:0,behavior:'smooth'});}
+    else{m.style.color='#E0A18A';m.textContent=j.error||'Something went wrong.';}
+  }catch(err){m.style.color='#E0A18A';m.textContent='Could not upload. Please try again.';}
+  btn.disabled=false;
+});
+</script>
+</body>
+</html>

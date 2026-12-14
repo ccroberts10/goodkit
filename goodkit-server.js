@@ -3661,6 +3661,9 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: `${SITE_URL}/shops`, priority: '0.7', changefreq: 'weekly' },
       { loc: `${SITE_URL}/for-shops`, priority: '0.7', changefreq: 'monthly' },
       { loc: `${SITE_URL}/wanted`, priority: '0.6', changefreq: 'monthly' },
+      { loc: `${SITE_URL}/stories`, priority: '0.6', changefreq: 'weekly' },
+      { loc: `${SITE_URL}/share-art`, priority: '0.6', changefreq: 'monthly' },
+      ...db.prepare("SELECT slug FROM art_stories WHERE status='approved'").all().map(r => ({ loc: `${SITE_URL}/stories/${r.slug}`, priority: '0.5', changefreq: 'monthly' })),
       ...db.prepare("SELECT slug FROM shop_accounts WHERE COALESCE(status,'active')='active'").all().map(s => ({ loc: `${SITE_URL}/shop/${s.slug}`, priority: '0.7', changefreq: 'daily' })),
       ...BLOG_POSTS.map(p => ({ loc: `${SITE_URL}/blog/${p.slug}`, lastmod: p.date, priority: '0.7', changefreq: 'monthly' })),
       ...CATEGORY_GROUPS.map(g => ({
@@ -4154,7 +4157,7 @@ function shopShell({ title, desc, url, body, ld, image }) {
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Italiana&display=swap"><link rel="stylesheet" href="/blog/blog.css">
 <style>.sh-top{padding:clamp(40px,6vw,80px) 0 24px}.sh-top .bio{max-width:44em;color:var(--mut)}.badge2{display:inline-block;border:1px solid var(--sand);color:var(--sand);font-size:10.5px;letter-spacing:.28em;text-transform:uppercase;padding:6px 12px;margin-bottom:16px}.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:clamp(14px,2vw,24px);padding:8px 0 clamp(40px,6vw,72px)}.pc{display:block;border:1px solid var(--line);background:var(--bg2);color:var(--tx);border-bottom:1px solid var(--line)}.pc:hover{border-color:var(--sand);color:var(--tx)}.pc .im{aspect-ratio:4/3;background:#1d1a17;overflow:hidden}.pc .im img{width:100%;height:100%;object-fit:cover;display:block}.pc .bd{padding:14px 16px 18px}.pc .tt{font-size:16px;line-height:1.35;margin-bottom:6px}.pc .mt{font-size:12.5px;color:var(--mut);margin-bottom:8px}.pc .pr{font-family:var(--disp);font-size:22px;color:var(--sand)}.pnote{font-size:14px;color:var(--mut);padding-bottom:40px}</style>
 ${ld ? `<script type="application/ld+json">${ld}</script>` : ''}</head><body>
-<header class="bn"><a class="lg" href="/" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a><nav aria-label="Main"><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a></nav></header>
+<header class="bn"><a class="lg" href="/" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a><nav aria-label="Main"><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/stories">Stories</a><a href="/about">Our story</a><a href="/sell-your-gear">Consign</a></nav></header>
 <main>${body}</main>
 <footer class="bf"><img src="/logo-monogram.svg" alt="Heirloom Trades"><div class="l"><a href="/">Home</a><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/for-shops">For shops</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div><small>&copy; 2026 Heirloom Trades</small></footer></body></html>`;
 }
@@ -4192,6 +4195,114 @@ app.get('/shop/:slug', (req, res, next) => {
 ${cards ? `<div class="pgrid">${cards}</div>` : '<p class="dek" style="padding-bottom:48px">No pieces listed yet. Check back soon.</p>'}
 <p class="pnote">Maker, tribe and age details are seller-stated unless marked verified. Heirloom does not certify authenticity. <a href="/blog/buying-native-american-art-legally">How the Indian Arts and Crafts Act protects buyers</a>.</p></div>`
   }));
+});
+
+// ── SHARE YOUR ART (owner stories) ───────────────────────────────────────────
+// Owners post a piece and its story. Not for sale. Reviewed before it goes public.
+db.exec(`CREATE TABLE IF NOT EXISTS art_stories (
+  id TEXT PRIMARY KEY, slug TEXT, owner_name TEXT, owner_email TEXT, display_name TEXT,
+  title TEXT, category TEXT, story TEXT, condition TEXT, maker_name TEXT, tribe_affiliation TEXT,
+  year_made TEXT, provenance TEXT, materials TEXT, dimensions TEXT, record TEXT, photos TEXT,
+  open_to_sell INTEGER DEFAULT 0, status TEXT DEFAULT 'pending', review_notes TEXT,
+  created_at TEXT DEFAULT (datetime('now')), approved_at TEXT)`);
+const shareLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 6, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many submissions. Please try again later.' } });
+app.get('/share-art', (req, res) => res.sendFile(path.join(__dirname, 'share-art.html')));
+app.post('/api/share-art', shareLimiter, (req, res, next) => upload.array('photos', 6)(req, res, err => err ? res.status(400).json({ error: err.message }) : next()), (req, res) => {
+  const cleanup = () => (req.files || []).forEach(f => fs.unlink(f.path, () => {}));
+  const fail = (code, msg) => { cleanup(); return res.status(code).json({ error: msg }); };
+  try {
+    const b = req.body || {};
+    if (b.company_site) return res.json({ success: true });
+    const clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+    const name = clip(b.owner_name, 80), email = clip(b.owner_email, 120).toLowerCase(), title = clip(b.title, 140);
+    const story = clip(b.story, 6000), provenance = clip(b.provenance, 1500);
+    if (!name || !title) return fail(400, 'Please add your name and a title for the piece.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(400, 'Please enter a valid email. It is never shown publicly.');
+    if (story.length < 80) return fail(400, 'Tell us a little more of the story (at least a few sentences).');
+    if (provenance.length < 10) return fail(400, 'Please tell us how the piece came to you. If you do not know the maker, say so.');
+    if (!['1', 'true', 'on'].includes(String(b.consent))) return fail(400, 'Please confirm you own the piece and agree to share it.');
+    const photos = (req.files || []).map(f => '/uploads/' + f.filename);
+    if (!photos.length) return fail(400, 'Please add at least one photo.');
+    const record = buildRecord(b);
+    const makerGiven = b.maker_name && !/^\s*(unknown|n\/a|none|\?)?\s*$/i.test(b.maker_name);
+    if (makerGiven && !record.basis) return fail(400, 'Please tell us how you know who made it.');
+    if (!record.paperwork) return fail(400, 'Please select the paperwork you have, or None.');
+    if (!record.repairs) return fail(400, 'Please tell us about any repairs or restoration.');
+    if (record.repairs === 'yes' && !record.repair_note) return fail(400, 'Please describe the repair or restoration.');
+    const blocked = screenProhibited(title, story, provenance, b.materials, record.method, record.repair_note, record.signature);
+    if (blocked) return fail(400, blocked);
+    const id = uuidv4();
+    const slug = `${slugify(title) || 'piece'}-${id.slice(0, 6)}`;
+    const display = clip(b.display_name, 60) || name.split(/\s+/)[0];
+    const flags = flagClaims(title, story, provenance);
+    db.prepare(`INSERT INTO art_stories (id,slug,owner_name,owner_email,display_name,title,category,story,condition,maker_name,tribe_affiliation,year_made,provenance,materials,dimensions,record,photos,open_to_sell,review_notes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, slug, name, email, display, title, clip(b.category, 60) || 'Other', story, clip(b.condition, 30) || null, clip(b.maker_name, 120) || null, clip(b.tribe_affiliation, 120) || null, clip(b.year_made, 40) || null, provenance, clip(b.materials, 300) || null, clip(b.dimensions, 120) || null, JSON.stringify(record), JSON.stringify(photos), ['1', 'true', 'on'].includes(String(b.open_to_sell)) ? 1 : 0, flags.length ? `Auto-flag: unverifiable claim words: ${flags.join(', ')}` : null);
+    sendEmail(NOTIFY_EMAIL, `[Heirloom] Story to review: ${title}`, `From: ${name} · ${email}\nPiece: ${title}\nOpen to selling: ${b.open_to_sell ? 'yes' : 'no'}${flags.length ? `\nFLAGGED WORDS: ${flags.join(', ')}` : ''}\nReview: ${BASE_URL}/admin/stories?key=ADMIN_KEY`);
+    sendEmail(email, 'We received your piece | Heirloom Trades', emailTemplate('Thank you for sharing', `<p style="font-size:15px;line-height:1.7;color:#1A1A14;">Thank you, ${escH(name.split(/\s+/)[0])}. We review every story before it goes live, usually within a few days. We will email you when it is published. Your email is never shown.</p>`));
+    res.json({ success: true, message: 'Thank you. We will review your story and email you when it is live.' });
+  } catch (err) { console.error('Share art error:', err); cleanup(); res.status(500).json({ error: 'Something went wrong. Please try again.' }); }
+});
+
+app.get('/stories', (req, res) => {
+  const rows = db.prepare("SELECT slug, title, category, display_name, photos, story FROM art_stories WHERE status='approved' ORDER BY approved_at DESC LIMIT 200").all();
+  const cards = rows.map(r => {
+    let ph = []; try { ph = JSON.parse(r.photos || '[]'); } catch (e) {}
+    const teaser = r.story.length > 110 ? r.story.slice(0, 110).replace(/\s+\S*$/, '') + '...' : r.story;
+    return `<a class="pc" href="/stories/${escH(r.slug)}"><div class="im">${ph[0] ? `<img src="${escH(ph[0])}" alt="${escH(r.title)}" loading="lazy">` : ''}</div><div class="bd"><div class="tt">${escH(r.title)}</div><div class="mt">${escH(r.category)} · shared by ${escH(r.display_name)}</div><div class="mt">${escH(teaser)}</div></div></a>`;
+  }).join('');
+  res.setHeader('Content-Type', 'text/html');
+  res.send(shopShell({
+    title: 'Stories of Native American Art | Heirloom Trades',
+    desc: 'Owners share the Native American art they hold and the stories behind it: pottery, weavings, jewelry and baskets, with maker and provenance details as the owners know them.',
+    url: `${SITE_URL}/stories`,
+    body: `<div class="wide"><div class="hero-index"><div class="eyebrow">Stories</div><h1>The pieces people keep, and why</h1><p class="dek">Owners share the Native American art they hold and what they know about it. <a href="/share-art">Share yours</a>.</p></div>${cards ? `<div class="pgrid">${cards}</div>` : '<p class="dek" style="padding-bottom:48px">The first stories are coming soon. <a href="/share-art">Be the first to share a piece</a>.</p>'}<p class="pnote">Details are as stated by each owner. Heirloom does not certify authenticity.</p></div>`
+  }));
+});
+
+app.get('/stories/:slug', (req, res) => {
+  const s = db.prepare("SELECT * FROM art_stories WHERE slug=? AND status='approved'").get(req.params.slug);
+  if (!s) return res.status(404).send(shopShell({ title: 'Story not found | Heirloom Trades', desc: 'This story was not found.', url: `${SITE_URL}/stories`, body: '<div class="wrap"><div class="ahead"><h1>Story not found</h1><p class="dek"><a href="/stories">Browse all stories</a></p></div></div>' }));
+  let ph = []; try { ph = JSON.parse(s.photos || '[]'); } catch (e) {}
+  const url = `${SITE_URL}/stories/${s.slug}`;
+  const paras = s.story.split(/\n{2,}/).map(p => `<p>${escH(p).replace(/\n/g, '<br>')}</p>`).join('');
+  const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: s.title, author: { '@type': 'Person', name: s.display_name }, publisher: { '@type': 'Organization', name: 'Heirloom Trades' }, datePublished: s.approved_at || s.created_at, mainEntityOfPage: url, ...(ph[0] ? { image: SITE_URL + ph[0] } : {}) }).replace(/</g, '\\u003c');
+  res.setHeader('Content-Type', 'text/html');
+  res.send(shopShell({
+    title: `${s.title} | Story | Heirloom Trades`,
+    desc: s.story.slice(0, 155).replace(/\s+/g, ' ').trim(), url, ld, image: ph[0] ? SITE_URL + ph[0] : undefined,
+    body: `<div class="wrap"><div class="ahead"><div class="eyebrow">${escH(s.category)} · shared by ${escH(s.display_name)}</div><h1>${escH(s.title)}</h1></div>
+<article class="art">${ph.map((p, i) => `<figure style="margin:0 0 18px"><img src="${escH(p)}" alt="${escH(s.title)}${ph.length > 1 ? ' photo ' + (i + 1) : ''}" style="width:100%;height:auto;display:block"></figure>`).join('')}
+${paras}${recordHtml(s)}
+<p style="margin-top:32px"><a class="btn fill" href="/share-art">Share a piece of your own</a> &nbsp; <a href="/stories">More stories</a></p></article></div>`
+  }));
+});
+
+app.get('/admin/stories', (req, res) => {
+  if (req.query.key !== process.env.ADMIN_KEY) return res.status(401).send('Unauthorized');
+  const rows = db.prepare("SELECT * FROM art_stories WHERE status='pending' ORDER BY created_at").all();
+  const items = rows.map(s => {
+    let ph = []; try { ph = JSON.parse(s.photos || '[]'); } catch (e) {}
+    const rec = recordRows(s).map(([k, v]) => `<div><b>${escH(k)}:</b> ${escH(v)}</div>`).join('');
+    return `<div style="border:1px solid #ccc;padding:14px;margin:14px 0;max-width:720px;font-family:system-ui,sans-serif">
+<h3>${escH(s.title)} <small>(${escH(s.category)})</small></h3><div>${escH(s.owner_name)} · ${escH(s.owner_email)}${s.open_to_sell ? ' · <b>open to selling</b>' : ''}</div>
+${s.review_notes ? `<div style="color:#b00">${escH(s.review_notes)}</div>` : ''}
+<div style="margin:8px 0">${ph.map(p => `<img src="${escH(p)}" style="height:110px;margin-right:6px">`).join('')}</div>
+<p style="white-space:pre-wrap">${escH(s.story)}</p>${rec}
+<div style="margin-top:10px"><button onclick="act('${s.id}','approve')">Approve</button> <button onclick="act('${s.id}','reject')">Reject</button></div></div>`;
+  }).join('');
+  res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Story review</title><body style="padding:12px"><h2>Stories to review (${rows.length})</h2>${items || '<p>Nothing waiting.</p>'}<script>async function act(id,a){const r=await fetch('/admin/stories/'+id+'/'+a,{method:'POST',headers:{'x-admin-key':new URLSearchParams(location.search).get('key')}});alert(r.ok?'Done':'Failed');if(r.ok)location.reload();}</script></body>`);
+});
+app.post('/admin/stories/:id/:action', (req, res) => {
+  if ((req.headers['x-admin-key'] || req.query.key) !== process.env.ADMIN_KEY) return res.status(401).json({ error: 'Unauthorized' });
+  const s = db.prepare('SELECT * FROM art_stories WHERE id=?').get(req.params.id);
+  if (!s) return res.status(404).json({ error: 'Not found' });
+  if (req.params.action === 'approve') {
+    db.prepare("UPDATE art_stories SET status='approved', approved_at=datetime('now') WHERE id=?").run(s.id);
+    sendEmail(s.owner_email, 'Your story is live | Heirloom Trades', emailTemplate('Your story is live', `<p style="font-size:15px;line-height:1.7;color:#1A1A14;">Thank you for sharing. Your story is now published:</p><p><a href="${SITE_URL}/stories/${s.slug}" style="color:#C8613F;">${SITE_URL}/stories/${s.slug}</a></p>${s.open_to_sell ? `<p style="font-size:14px;color:#555;">You said you may sell this piece someday. When you are ready, you can <a href="${SITE_URL}/sell-your-gear" style="color:#C8613F;">consign it with us</a>.</p>` : ''}`));
+    return res.json({ ok: true });
+  }
+  if (req.params.action === 'reject') { db.prepare("UPDATE art_stories SET status='rejected' WHERE id=?").run(s.id); return res.json({ ok: true }); }
+  res.status(400).json({ error: 'Unknown action' });
 });
 
 // Admin CORS preflight for /admin/shops
