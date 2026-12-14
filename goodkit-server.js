@@ -4572,7 +4572,7 @@ app.post('/api/collector/describe', requireCollector, async (req, res) => {
         images.push({ type: 'image', source: { type: 'base64', media_type: mt, data: fs.readFileSync(fp).toString('base64') } });
       } catch (e) {}
     }
-    const facts = [['Title', b.title], ['Category', b.category], ['Maker (owner-stated)', b.maker_name], ['Tribe or pueblo (owner-stated)', b.tribe_affiliation], ['Year (owner-stated)', b.year_made], ['Materials (owner-stated)', b.materials], ['Dimensions', b.dimensions], ['Condition', b.condition], ['Provenance (owner-stated)', b.provenance]].filter(([, v]) => v).map(([k, v]) => `${k}: ${cclip(v, 400)}`).join('\n');
+    const facts = [['Everything the owner says they know (owner-stated)', cclip(b.know || '', 1500)], ['Title', b.title], ['Category', b.category], ['Maker (owner-stated)', b.maker_name], ['Tribe or pueblo (owner-stated)', b.tribe_affiliation], ['Year (owner-stated)', b.year_made], ['Materials (owner-stated)', b.materials], ['Dimensions', b.dimensions], ['Condition', b.condition], ['Provenance (owner-stated)', b.provenance]].filter(([, v]) => v).map(([k, v]) => `${k}: ${cclip(v, 400)}`).join('\n');
     const prompt = `You are drafting a catalog entry for a private collector's record of a Native American art piece.
 
 ${facts || 'No details provided.'}
@@ -4623,9 +4623,11 @@ app.post('/api/collector/analyze', requireCollector, analyzeUpload, async (req, 
     if (!images.length) return res.status(400).json({ error: 'Add at least one photo first.' });
     const ownerSize = cclip((req.body && req.body.dimensions) || '', 120);
     const ownerCat = cclip((req.body && req.body.category) || '', 60);
+    const ownerKnow = cclip((req.body && req.body.know) || '', 1500);
     const prompt = `You are helping a private collector record a Native American art piece from photos.
 
-Owner-stated size: ${ownerSize || 'not given'}. Owner-selected category: ${ownerCat || 'not given'}. Use the owner's size for the value estimate. If the piece is a weaving, rug or textile and no size is given, leave estimated_value empty.
+Owner-stated size: ${ownerSize || 'not given'}. Owner-selected category: ${ownerCat || 'not given'}.
+Everything the owner says they know (treat as owner-stated, attribute with "the owner states", never as established fact): ${ownerKnow || 'nothing given'}. Use the owner's size for the value estimate. If the piece is a weaving, rug or textile and no size is given, leave estimated_value empty.
 
 Write JSON only, with these keys:
 "title": a specific, catalog-style title of 6 to 12 words that names the object type, the style it appears consistent with, the dominant colors, and the main motif, plus the owner's size if given. Example: "Small pictorial weaving, Yei-style figures and corn, green on cream, 12 x 8 in". Never use a maker or tribe name. Never use generic wording like "woven textile" or "piece" when a specific type (rug, sampler, mat, wall hanging, jar, bowl, cuff, buckle) is clear.

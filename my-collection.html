@@ -88,6 +88,7 @@ fieldset{border:1px solid var(--line);padding:14px;display:grid;gap:14px;margin:
 <form id="ef" novalidate style="display:grid;gap:14px">
 <fieldset><legend>The piece</legend>
 <div><label for="dimensions">Size (height x width, in inches)</label><input id="dimensions" name="dimensions" maxlength="120" placeholder="Example: 48 x 30 in, or 3 in tall"><div class="hint">Measure first. Size drives the value estimate, especially for weavings and rugs.</div></div>
+<div><label for="know">Everything you know about it</label><textarea id="know" rows="4" maxlength="1500" placeholder="Where you got it, what you were told, who made it, when, any stamps or tags, repairs, stories. The more you add, the better the AI draft."></textarea><div class="hint">The AI uses this and labels it "the owner states." Anything you write can appear in the description. Put private details in Private notes.</div></div>
 <div><label for="photos">Add photos</label><input id="photos" name="photos" type="file" accept="image/*" multiple><div class="hint">Front, back, base or signature, and any damage. Up to 8 per piece.</div><div class="ph" id="ephotos"></div></div>
 <div><button type="button" class="btn sm fill" id="aif">Fill in from my photos</button><div class="hint" id="aifh">Enter the size, add photos, then tap this. AI suggests a title, category, materials and a description. It never identifies makers or confirms authenticity, and it only fills blank boxes.</div></div>
 <div><label for="title">Title</label><input id="title" name="title" maxlength="140" required></div>
@@ -206,19 +207,19 @@ $('ef').onsubmit=async function(e){e.preventDefault();say('em','Saving...');$('e
 $('edel').onclick=async function(){if(!editing||!confirm('Delete this piece?'))return;try{await api('DELETE','/api/collector/items/'+editing.id);$('ed').style.display='none';await load(true)}catch(x){say('em',x.message,1)}};
 $('aif').onclick=async function(){var fl=$('photos').files;if(!$('dimensions').value.trim()){$('aifh').textContent='Enter the size first (above the photos). It is needed for a value estimate.';$('dimensions').focus();return}if(!fl.length){$('aifh').textContent='Add at least one photo.';return}
   $('aif').disabled=true;$('aifh').textContent='Looking at your photos. This takes about 10 seconds...';
-  try{var fd=new FormData();fd.append('dimensions',$('dimensions').value);fd.append('category',$('category').value);for(var k=0;k<fl.length&&k<4;k++){var sm=await shrink(fl[k]);fd.append('photos',sm,sm.name||('p'+k+'.jpg'))}
+  try{var fd=new FormData();fd.append('dimensions',$('dimensions').value);fd.append('know',$('know').value);fd.append('category',$('category').value);for(var k=0;k<fl.length&&k<4;k++){var sm=await shrink(fl[k]);fd.append('photos',sm,sm.name||('p'+k+'.jpg'))}
     var r=await api('POST','/api/collector/analyze',fd,true);
     var put=function(id,v){var el=$(id);if(el&&v&&!el.value.trim())el.value=v};
     put('title',r.title);put('materials',r.materials);put('design',r.design);
     if(r.category&&!$('category').value)$('category').value=r.category;
     var d=r.description||'';if(r.marks)d+=(d?' ':'')+'Marks that appear to read: '+r.marks+'.';if(r.condition_note)d+=(d?' ':'')+r.condition_note;
-    put('description',d);
+    put('description',d);put('notes',$('know').value);
     var ev=false;if(r.estimated_value&&!$('est_value').value.trim()){$('est_value').value=r.estimated_value;ev=true}
     $('aifh').innerHTML='Filled the blank boxes from '+r.used_photos+' photo'+(r.used_photos>1?'s':'')+'. Check everything, then add what you know (maker, tribe, year).'+(ev?'<br>Private value range is a rough AI guess, not an appraisal. Only you can see it.':'')+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'')}
   catch(x){$('aifh').textContent='Could not read the photos: '+x.message}$('aif').disabled=false};
 $('ai').onclick=async function(){var f=$('ef');if($('description').value.trim()&&!confirm('Replace the current description with an AI draft?'))return;
   $('aih').textContent='Saving, then drafting. This takes a few seconds...';$('ai').disabled=true;
-  try{var it=await saveItem();var r=await api('POST','/api/collector/describe',{title:$('title').value,category:$('category').value,maker_name:$('maker_name').value,tribe_affiliation:$('tribe_affiliation').value,year_made:$('year_made').value,materials:$('materials').value,dimensions:$('dimensions').value,condition:$('condition').value,provenance:$('provenance').value,photos:it.photos});
+  try{var it=await saveItem();var r=await api('POST','/api/collector/describe',{know:$('know').value,title:$('title').value,category:$('category').value,maker_name:$('maker_name').value,tribe_affiliation:$('tribe_affiliation').value,year_made:$('year_made').value,materials:$('materials').value,dimensions:$('dimensions').value,condition:$('condition').value,provenance:$('provenance').value,photos:it.photos});
     $('description').value=r.description;if(!$('design').value)$('design').value=r.design;if(r.title&&confirm('Also replace the title with: '+r.title+' ?'))$('title').value=r.title;
     $('aih').innerHTML='Draft ready'+(r.type?' (appears: '+esc(r.type)+')':'')+'. Check and edit it before saving.'+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'');say('em','')}catch(x){$('aih').textContent='Could not draft: '+x.message}$('ai').disabled=false};
 
