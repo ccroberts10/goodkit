@@ -1,4 +1,4 @@
-const CACHE = 'heirloom-v3';
+const CACHE = 'heirloom-v4';
 const STATIC = [
   '/',
   '/marketplace',
@@ -41,6 +41,12 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
+
+  // Only cache this site's static files. Listings, portal data and checkout always go to the
+  // network, so prices and order status are never served stale.
+  const isStatic = url.origin === self.location.origin && e.request.method === 'GET' &&
+    (/\.(png|jpe?g|webp|gif|svg|ico|css|woff2?|ttf)$/i.test(url.pathname) || url.pathname.startsWith('/img/') || url.pathname === '/manifest.json');
+  if (!isStatic) return;
 
   e.respondWith(
     caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {

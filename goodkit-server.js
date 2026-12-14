@@ -41,17 +41,31 @@ function shippoRequest(method, endpoint, body) {
   });
 }
 
-async function createShippingLabel({ fromAddress, toAddress, weightOz, listingTitle }) {
+// insuredValueCents: declared value insured through Shippo's built-in coverage (extra.insurance).
+// signature: adds carrier signature confirmation. parcel: packed box size from the seller.
+// Throws if insurance was requested but the chosen rate does not carry it, unless allowUninsured.
+async function createShippingLabel({ fromAddress, toAddress, weightOz, listingTitle, parcel, insuredValueCents, contentDesc, signature, allowUninsured }) {
+  const extra = {};
+  if (insuredValueCents > 0) {
+    extra.insurance = {
+      amount:   (insuredValueCents / 100).toFixed(2),
+      currency: 'USD',
+      content:  (contentDesc || listingTitle || 'Art object').slice(0, 100)
+    };
+  }
+  if (signature) extra.signature_confirmation = 'STANDARD';
+
   // Create shipment and buy cheapest USPS rate
   const shipment = await shippoRequest('POST', '/shipments/', {
     address_from: fromAddress,
     address_to: toAddress,
     parcels: [{
-      length: '12', width: '10', height: '6',
+      length: String(parcel?.length || 12), width: String(parcel?.width || 10), height: String(parcel?.height || 6),
       distance_unit: 'in',
       weight: Math.max(weightOz / 16, 0.1).toFixed(2),
       mass_unit: 'lb'
     }],
+    ...(Object.keys(extra).length ? { extra } : {}),
     async: false
   });
 
@@ -62,6 +76,13 @@ async function createShippingLabel({ fromAddress, toAddress, weightOz, listingTi
   const rates = uspsRates.length ? uspsRates : shipment.rates;
   rates.sort((a, b) => parseFloat(a.amount) - parseFloat(b.amount));
   const cheapest = rates[0];
+
+  // Shippo reports the insurance fee on each rate as included_insurance_price.
+  // If we asked for insurance and the rate does not show it, stop before buying the label.
+  const insuranceCost = parseFloat(cheapest.included_insurance_price || 0) || 0;
+  if (insuredValueCents > 0 && insuranceCost <= 0 && !allowUninsured) {
+    throw new Error('Insurance was requested but the rate did not include it. Label not purchased.');
+  }
 
   // Purchase label
   const transaction = await shippoRequest('POST', '/transactions/', {
@@ -91,6 +112,9 @@ async function createShippingLabel({ fromAddress, toAddress, weightOz, listingTi
     carrier:        cheapest.provider,
     service:        cheapest.servicelevel?.name || cheapest.servicelevel_name,
     rate:           cheapest.amount,
+    insuranceCost,
+    insured:        insuredValueCents > 0 && insuranceCost > 0,
+    signature:      !!signature,
     trackerObjectId
   };
 }
@@ -240,6 +264,17 @@ db.exec(`
   `ALTER TABLE sales ADD COLUMN delivered_at TEXT DEFAULT NULL`,
   // Giving: 10% of Heirloom's platform fee goes to the Native Arts and Cultures Foundation, tracked per sale (column name kept for DB compatibility)
   `ALTER TABLE sales ADD COLUMN trail_donation INTEGER DEFAULT 0`,
+  // Insured shipping: what the buyer was charged, what is insured, and the packed-box record
+  `ALTER TABLE sales ADD COLUMN shipping_charged INTEGER DEFAULT 0`,
+  `ALTER TABLE sales ADD COLUMN insurance_charged INTEGER DEFAULT 0`,
+  `ALTER TABLE sales ADD COLUMN insured_value INTEGER DEFAULT 0`,
+  `ALTER TABLE sales ADD COLUMN signature_required INTEGER DEFAULT 0`,
+  `ALTER TABLE sales ADD COLUMN packing_photos TEXT DEFAULT NULL`,
+  `ALTER TABLE sales ADD COLUMN packing_confirmed_at TEXT DEFAULT NULL`,
+  `ALTER TABLE sales ADD COLUMN packed_weight_oz INTEGER DEFAULT NULL`,
+  `ALTER TABLE sales ADD COLUMN packed_dims TEXT DEFAULT NULL`,
+  `ALTER TABLE sales ADD COLUMN insurance_cost_actual INTEGER DEFAULT NULL`,
+  `ALTER TABLE sales ADD COLUMN label_generated_at TEXT DEFAULT NULL`,
 ].forEach(sql => { try { db.exec(sql); } catch(e) {} });
 
 // Payout + wallet credit migrations
@@ -643,6 +678,114 @@ function getLabelTier(weightOz) {
   return                                   { tier: 'lg', ...LABEL_TIERS.lg };
 }
 
+// ── INSURED SHIPPING ─────────────────────────────────────────────────────────
+// Every shipped sale is insured for the sale price through Shippo's built-in coverage.
+// The buyer pays the insurance at cost as part of the "Insured shipping" line at checkout.
+// Rate: Shippo lists 1.25% of insured value for domestic shipments. Override with INSURANCE_RATE_PCT.
+const INSURANCE_RATE_BPS       = Math.round(parseFloat(process.env.INSURANCE_RATE_PCT || '1.25') * 100); // 125 = 1.25%
+const INSURANCE_MAX_CENTS      = 1000000; // coverage limit per shipment: $10,000
+const SIGNATURE_THRESHOLD      = 50000;   // signature on delivery at $500 and up
+const JEWELRY_SIG_THRESHOLD    = 25000;   // the insurer requires a signature on jewelry at $250 and up
+const JEWELRY_CATS = new Set(['Bracelets & Cuffs','Rings','Necklaces','Earrings','Zuni Inlay & Needlepoint','Heishi & Beadwork Jewelry','Concho Belts & Buckles']);
+const SOFT_CATS    = new Set(['Navajo Rugs','Navajo Weavings','Blankets & Textiles','Beadwork']);
+
+function insuredValueFor(priceCents) { return Math.min(Math.max(priceCents || 0, 0), INSURANCE_MAX_CENTS); }
+function insuranceFeeFor(priceCents) { return Math.ceil(insuredValueFor(priceCents) * INSURANCE_RATE_BPS / 10000); }
+function needsSignature(priceCents, category) {
+  if (priceCents >= SIGNATURE_THRESHOLD) return true;
+  return JEWELRY_CATS.has(category) && priceCents >= JEWELRY_SIG_THRESHOLD;
+}
+// Anything that is not jewelry or a textile is packed as fragile (pottery, carvings, baskets, framed work).
+function isFragileCategory(category) { return !JEWELRY_CATS.has(category) && !SOFT_CATS.has(category); }
+
+// Packing rules sellers must follow. These mirror the insurer's packaging conditions,
+// so a claim is not refused for how the box was packed.
+function packingRequirements(category) {
+  const fragile = isFragileCategory(category);
+  const jewelry = JEWELRY_CATS.has(category);
+  const items = [];
+  if (fragile) items.push('Box inside a box: wrap the piece, pack it in an inner box, then float that box in a larger one with 6 inches of cushioning on every side.');
+  items.push('At least 2 inches of foam or air-pillow cushioning between the piece and every wall of its box. Paper, newspaper, clothing and loose cardboard do not count.');
+  items.push('More than one piece: wrap each one separately and keep 2 inches of cushioning between them.');
+  items.push('Over 10 lb packed: use a double-wall box with foam on all corners.');
+  items.push('Plain box with no logos and nothing on the outside that describes what is inside.');
+  items.push('Seal every top and bottom seam with 2-inch plastic packing tape in an H pattern. No duct tape, masking tape or string.');
+  return {
+    fragile, jewelry, items,
+    photos: [
+      'The piece in its box before you close it, with the cushioning visible on all sides.',
+      'The sealed outer box, showing the taped seams.'
+    ]
+  };
+}
+function packingListHtml(category) {
+  const p = packingRequirements(category);
+  return `<ul style="font-size:13px;color:#333;line-height:1.6;margin:8px 0 0;padding-left:18px;">${p.items.map(i => `<li style="margin-bottom:4px;">${i}</li>`).join('')}</ul>`;
+}
+// What the buyer is charged on top of the item for a shipped sale.
+function shippingProtection(priceCents, category) {
+  return {
+    insurance:          insuranceFeeFor(priceCents),
+    insured_value:      insuredValueFor(priceCents),
+    signature_required: needsSignature(priceCents, category)
+  };
+}
+
+// Buys the insured label for a paid sale and emails it. Used once the seller has uploaded
+// packed-box photos, and by the admin retry endpoint.
+async function generateLabelForSale(sale, listing, opts = {}) {
+  const sellerAddr = db.prepare("SELECT ship_name, ship_street1, ship_city, ship_state, ship_zip, ship_phone FROM seller_sessions WHERE email=? AND used=1 AND ship_street1 IS NOT NULL ORDER BY created_at DESC LIMIT 1").get(listing.seller_email);
+  if (!sellerAddr) throw new Error('Seller has no shipping address saved');
+  if (!sale.buyer_street1) throw new Error('Sale has no buyer address');
+
+  const insuredValue = sale.insured_value > 0 ? sale.insured_value : insuredValueFor(sale.amount);
+  const signature    = !!sale.signature_required || needsSignature(sale.amount, listing.category);
+  let dims = null;
+  try { dims = sale.packed_dims ? JSON.parse(sale.packed_dims) : null; } catch (e) { dims = null; }
+
+  const label = await createShippingLabel({
+    fromAddress: { name: sellerAddr.ship_name, street1: sellerAddr.ship_street1, city: sellerAddr.ship_city, state: sellerAddr.ship_state, zip: sellerAddr.ship_zip, phone: sellerAddr.ship_phone || '', email: listing.seller_email, country: 'US' },
+    toAddress:   { name: sale.buyer_name || sale.buyer_email, street1: sale.buyer_street1, city: sale.buyer_city, state: sale.buyer_state, zip: sale.buyer_zip, country: 'US' },
+    weightOz:    sale.packed_weight_oz || listing.weight_oz || 16,
+    parcel:      dims,
+    listingTitle: listing.title,
+    contentDesc: listing.category || 'Art object',
+    insuredValueCents: insuredValue,
+    signature,
+    allowUninsured: !!opts.allowUninsured
+  });
+
+  // The 7-day fallback payout clock starts when the label is created, not at purchase,
+  // so time the seller spends packing never eats into the buyer's window.
+  const payoutAfter = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  db.prepare("UPDATE sales SET label_url=?, tracking_number=?, tracking_url=?, shippo_tracker_id=?, insured_value=?, signature_required=?, insurance_cost_actual=?, label_generated_at=datetime('now'), payout_after=? WHERE id=?")
+    .run(label.labelUrl, label.trackingNumber, label.trackingUrl, label.trackerObjectId || null, label.insured ? insuredValue : 0, signature ? 1 : 0, Math.round(label.insuranceCost * 100), payoutAfter, sale.id);
+  console.log(`Label generated: ${label.trackingNumber} (${label.carrier} ${label.service} $${label.rate}, insured $${(insuredValue/100).toFixed(2)} for $${label.insuranceCost}, signature ${signature ? 'yes' : 'no'})`);
+
+  const insuredFmt = `$${(insuredValue / 100).toFixed(2)}`;
+  await sendEmail(listing.seller_email, `Your insured label: ${listing.title}`, emailTemplate('Your Label Is Ready',
+    `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;">Thanks for the packing photos. Here is your prepaid label for <strong>${listing.title}</strong>.</p>
+     <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;">
+       <a href="${label.labelUrl}" style="display:inline-block;background:#1A1A14;color:#C8613F;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Download Label →</a>
+       <p style="font-size:12px;color:#555;margin:10px 0 0;">Tracking: ${label.trackingNumber}<br>${label.insured ? `Insured for ${insuredFmt}.` : 'Insurance not attached. We will be in touch before you ship.'}${signature ? ' Signature required on delivery.' : ''}</p>
+     </div>
+     <p style="font-size:13px;color:#555;margin:0;">Hand the box to the carrier and get an acceptance scan. Do not leave it in an unattended drop box.</p>`
+  )).catch(e => console.warn('[label] seller email failed:', e.message));
+
+  await sendEmail(sale.buyer_email, `Your ${listing.title} is on its way`, emailTemplate('Order Shipped',
+    `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;">Your <strong>${listing.title}</strong> has been packed and a label has been created.</p>
+     <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;">
+       <p style="font-size:13px;color:#888;margin:0 0 4px;">Tracking number</p>
+       <p style="font-size:18px;font-weight:700;color:#1A1A14;margin:0 0 10px;">${label.trackingNumber}</p>
+       ${label.trackingUrl ? `<a href="${label.trackingUrl}" style="display:inline-block;background:#C8613F;color:white;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Track Package →</a>` : ''}
+       <p style="font-size:12px;color:#555;margin:10px 0 0;">${label.insured ? `Insured for ${insuredFmt}.` : ''}${signature ? ' Someone will need to sign for it on delivery.' : ''}</p>
+     </div>
+     <p style="font-size:13px;color:#555;margin:0;"><strong>When it arrives:</strong> photograph the box before you open it, then open it right away. If anything is damaged, keep the box and all the packing material and report it within 72 hours of delivery.</p>`
+  )).catch(e => console.warn('[label] buyer email failed:', e.message));
+
+  return label;
+}
+
 // ── BRAND AUTO-DETECTION ─────────────────────────────────────────────────────
 const KNOWN_BRANDS = [
   'Fox','Fox Racing','RockShox','Shimano','SRAM','Trek','Specialized','Giant',
@@ -1027,7 +1170,11 @@ IMPORTANT: Return raw JSON only — no markdown, no code fences, no explanation.
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('/shop', (req, res) => res.sendFile(path.join(__dirname, 'goodkit-marketplace.html')));
 app.get('/marketplace', (req, res) => res.sendFile(path.join(__dirname, 'goodkit-marketplace.html')));
-app.get('/sell',            (req, res) => res.redirect(301, '/sell-your-gear'));
+// Seller login links carry ?token=. Send those to the portal so the token is not dropped by the redirect.
+app.get('/sell', (req, res) => {
+  if (req.query.token) return res.redirect(302, '/portal?token=' + encodeURIComponent(String(req.query.token)));
+  res.redirect(301, '/sell-your-gear');
+});
 app.get('/sell-your-gear.html', (req, res) => res.redirect(301, '/sell-your-gear'));
 app.get('/portal',         (req, res) => res.sendFile(path.join(__dirname, 'goodkit-seller-portal.html')));
 app.get('/sell-your-gear', (req, res) => res.sendFile(path.join(__dirname, 'sell-your-gear.html')));
@@ -1184,7 +1331,7 @@ async function handleMagicLink(req, res) {
     const token     = uuidv4() + uuidv4();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     db.prepare("INSERT INTO seller_sessions (id, email, token, role, expires_at) VALUES (?, ?, ?, 'seller', ?)").run(uuidv4(), emailClean, token, expiresAt);
-    const link = `${BASE_URL}/sell?token=${token}`;
+    const link = `${BASE_URL}/portal?token=${token}`;
     await sendEmail(email, 'Your Heirloom Seller Portal Login', emailTemplate('Seller Portal Access',
       `<p style="font-size:15px;color:#1A1A14;line-height:1.7;margin:0 0 20px;">Click below to access your seller portal. Link expires in 30 minutes.</p>
        <a href="${link}" style="display:inline-block;background:#C8613F;color:white;padding:14px 28px;font-size:14px;font-weight:600;text-decoration:none;">Access Portal →</a>
@@ -1536,14 +1683,24 @@ app.get('/seller/portal', (req, res) => {
         split:  calculateSplit(l.price, l.shipping_estimate || 0, null, accountType, sellerTier),
         label:  getLabelTier(l.weight_oz)
       }));
-    const sales = db.prepare("SELECT s.*, l.title, l.photos FROM sales s JOIN listings l ON s.listing_id=l.id WHERE l.seller_email=? ORDER BY s.created_at DESC").all(email)
-      .map(s => ({
-        ...s,
-        photos:          JSON.parse(s.photos || '[]'),
-        amount:          s.amount / 100,
-        seller_payout:   s.seller_payout / 100,
-        platform_payout: s.platform_payout / 100
-      }));
+    // Unpaid checkout attempts are stored as 'pending' sales; they are not sales and are left out here.
+    const sales = db.prepare("SELECT s.*, l.title, l.photos, l.category FROM sales s JOIN listings l ON s.listing_id=l.id WHERE l.seller_email=? AND s.status NOT IN ('pending','cancelled') ORDER BY s.created_at DESC").all(email)
+      .map(s => {
+        const isShip = (s.delivery_type || 'ship') === 'ship';
+        return {
+          ...s,
+          photos:          JSON.parse(s.photos || '[]'),
+          amount:          s.amount / 100,
+          seller_payout:   s.seller_payout / 100,
+          platform_payout: s.platform_payout / 100,
+          insured_value:   (s.insured_value > 0 ? s.insured_value : insuredValueFor(s.amount)) / 100,
+          signature_required: !!s.signature_required || needsSignature(s.amount, s.category),
+          packing_photos:  (() => { try { return JSON.parse(s.packing_photos || '[]'); } catch (e) { return []; } })(),
+          // Shipped sale, paid, no label yet: the seller must upload packed-box photos to get the label.
+          needs_packing:   isShip && s.status === 'pending_shipment' && !s.label_url,
+          packing:         isShip ? packingRequirements(s.category) : null
+        };
+      });
     const offers = db.prepare("SELECT o.*, l.title, l.price as list_price, l.photos FROM offers o JOIN listings l ON o.listing_id=l.id WHERE l.seller_email=? AND o.status IN ('pending','countered') ORDER BY o.created_at DESC").all(email)
       .map(o => ({
         ...o,
@@ -1734,7 +1891,11 @@ app.get('/listings', (req, res) => {
         split:             calculateSplit(l.price, l.shipping_estimate || 0),
         label:             getLabelTier(l.weight_oz),
         delivery_type:     l.delivery_type || 'ship',
-        allows_pickup:     l.allows_pickup || 0
+        allows_pickup:     l.allows_pickup || 0,
+        // Insured shipping: insurance fee in dollars, added to shipping at checkout
+        insurance:          insuranceFeeFor(l.price) / 100,
+        insured_value:      insuredValueFor(l.price) / 100,
+        signature_required: needsSignature(l.price, l.category)
       }));
     if (category) listings = listings.filter(l => l.category === category);
     if (maxPrice)  listings = listings.filter(l => l.price <= parseFloat(maxPrice));
@@ -1756,6 +1917,10 @@ app.get('/listings/:id', (req, res) => {
     const listing = db.prepare("SELECT * FROM listings WHERE id=? AND status='approved'").get(req.params.id);
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
     db.prepare("UPDATE listings SET view_count=view_count+1 WHERE id=?").run(req.params.id);
+    const protection = shippingProtection(listing.price, listing.category);
+    listing.insurance          = protection.insurance / 100;
+    listing.insured_value      = protection.insured_value / 100;
+    listing.signature_required = protection.signature_required;
     listing.photos            = JSON.parse(listing.photos || '[]');
     listing.price             = listing.price / 100;
     listing.shipping_estimate = (listing.shipping_estimate || 0) / 100;
@@ -1819,7 +1984,13 @@ app.post('/checkout', async (req, res) => {
     const shippingCents = buyerWantsPickup ? 0 : (listing.shipping_estimate || 0);
     const sellerSession = db.prepare("SELECT seller_tier, account_type, extra_donation_pct, donation_recipient FROM seller_sessions WHERE email=? ORDER BY created_at DESC LIMIT 1").get(listing.seller_email);
     const split         = calculateSplit(listing.price, shippingCents, listing.ccx_code, sellerSession?.account_type || 'individual', effectiveSellerTier(listing.seller_email, sellerSession?.account_type || 'individual', sellerSession?.seller_tier));
-    const totalCharge   = listing.price + shippingCents;
+    // Insured shipping: shipped sales are insured for the sale price. The buyer pays the
+    // insurance at cost; Heirloom keeps that amount (below) because Heirloom buys the insured label.
+    const protection     = shippingProtection(listing.price, listing.category);
+    const insuranceCents = buyerWantsPickup ? 0 : protection.insurance;
+    const insuredValue   = buyerWantsPickup ? 0 : protection.insured_value;
+    const signatureReq   = buyerWantsPickup ? 0 : (protection.signature_required ? 1 : 0);
+    const totalCharge   = listing.price + shippingCents + insuranceCents;
     const labelInfo     = getLabelTier(listing.weight_oz);
 
     // Wallet credits: buyer can apply their Heirloom wallet with 1.10x buying power
@@ -1849,6 +2020,10 @@ app.post('/checkout', async (req, res) => {
         sellerEmail:        listing.seller_email,
         deliveryType:       resolvedDeliveryType,
         labelTier:          labelInfo.tier,
+        shippingCents:      shippingCents,
+        insuranceCents:     insuranceCents,
+        insuredValue:       insuredValue,
+        signatureRequired:  signatureReq,
         walletCreditApplied: walletCreditApplied,
         buyerWalletEmail:    buyerWalletEmail || ''
       }
@@ -1860,8 +2035,9 @@ app.post('/checkout', async (req, res) => {
 
     if (hasStripeAccount) {
       // platform keeps 15% of item price (13% Heirloom + 2% CCX fund if applicable)
-      const appFee = Math.round(split.platformFee * 100);
-      piParams.application_fee_amount = Math.max(appFee, 0);
+      // The insurance the buyer paid stays with Heirloom, which pays the insurer when the label is bought.
+      const appFee = Math.round(split.platformFee * 100) + insuranceCents;
+      piParams.application_fee_amount = Math.min(Math.max(appFee, 0), chargeAfterWallet); // Stripe rejects a fee above the charge
       piParams.transfer_data = { destination: listing.stripe_account_id };
     }
 
@@ -1875,7 +2051,7 @@ app.post('/checkout', async (req, res) => {
     const sellerDonation    = extraDonationPct > 0 ? Math.round(listing.price * (extraDonationPct / 100)) : 0;
     const sellerNetAfterDon = Math.round(split.sellerNet * 100) - sellerDonation;
     const donationRecipient = sellerSession?.donation_recipient || null;
-    db.prepare(`INSERT INTO sales (id,listing_id,buyer_email,buyer_name,buyer_street1,buyer_city,buyer_state,buyer_zip,payment_intent_id,amount,seller_payout,platform_payout,delivery_type,label_tier,ccx_code,ccx_fund,payout_after,trail_donation,seller_donation,donation_recipient) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    db.prepare(`INSERT INTO sales (id,listing_id,buyer_email,buyer_name,buyer_street1,buyer_city,buyer_state,buyer_zip,payment_intent_id,amount,seller_payout,platform_payout,delivery_type,label_tier,ccx_code,ccx_fund,payout_after,trail_donation,seller_donation,donation_recipient,shipping_charged,insurance_charged,insured_value,signature_required) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(saleId, listingId, buyerEmail,
         buyerName || '', buyerStreet1 || '', buyerCity || '', buyerState || '', buyerZip || '',
         paymentIntent.id, listing.price,
@@ -1888,7 +2064,11 @@ app.post('/checkout', async (req, res) => {
         payoutAfter,
         trailDonation,
         sellerDonation,
-        donationRecipient
+        donationRecipient,
+        shippingCents,
+        insuranceCents,
+        insuredValue,
+        signatureReq
       );
 
     // If wallet credits applied, deduct from buyer's wallet immediately (pending confirmation via webhook)
@@ -1915,6 +2095,15 @@ app.post('/checkout', async (req, res) => {
       },
       label:              labelInfo,
       deliveryType:       resolvedDeliveryType,
+      charges: {
+        item:              listing.price / 100,
+        shipping:          shippingCents / 100,
+        insurance:         insuranceCents / 100,
+        insuredShipping:   (shippingCents + insuranceCents) / 100,
+        insuredValue:      insuredValue / 100,
+        signatureRequired: !!signatureReq,
+        total:             totalCharge / 100
+      },
       walletCreditApplied,
       chargeAfterWallet
     });
@@ -2098,6 +2287,63 @@ app.patch('/listings/:id', (req, res) => {
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
+// ── PACK AND SHIP ────────────────────────────────────────────────────────────
+// The seller confirms the packing requirements, uploads photos of the packed box and gives
+// the packed weight and box size. Only then is the insured label bought and released.
+// multipart/form-data: token, confirm=1, weight_lb, length, width, height, photos[] (2 to 6 images)
+app.post('/seller/sales/:id/ship', uploadLimiter, upload.array('photos', 6), async (req, res) => {
+  const cleanup = () => (req.files || []).forEach(f => fs.unlink(f.path, () => {}));
+  try {
+    const token = req.headers['x-session-token'] || req.body.token;
+    if (!token) { cleanup(); return res.status(401).json({ error: 'Token required' }); }
+    const session = db.prepare("SELECT * FROM seller_sessions WHERE token=? AND used=1").get(token);
+    if (!session || session.role !== 'seller' || new Date(session.expires_at) < new Date()) { cleanup(); return res.status(401).json({ error: 'Session expired. Sign in again.' }); }
+
+    const sale = db.prepare("SELECT * FROM sales WHERE id=?").get(req.params.id);
+    const listing = sale ? db.prepare("SELECT * FROM listings WHERE id=?").get(sale.listing_id) : null;
+    if (!sale || !listing) { cleanup(); return res.status(404).json({ error: 'Sale not found' }); }
+    if (listing.seller_email !== session.email) { cleanup(); return res.status(403).json({ error: 'Unauthorized' }); }
+    if ((sale.delivery_type || 'ship') !== 'ship') { cleanup(); return res.status(400).json({ error: 'This sale is not being shipped.' }); }
+    if (sale.label_url) { cleanup(); return res.json({ success: true, labelUrl: sale.label_url, trackingNumber: sale.tracking_number, alreadyIssued: true }); }
+    if (sale.status !== 'pending_shipment') { cleanup(); return res.status(400).json({ error: 'This sale is not awaiting shipment.' }); }
+    if (sale.buyer_flagged) { cleanup(); return res.status(400).json({ error: 'This sale is on hold. We will be in touch.' }); }
+
+    let saved = [];
+    try { saved = JSON.parse(sale.packing_photos || '[]'); } catch (e) { saved = []; }
+    const newPhotos = (req.files || []).map(f => '/uploads/' + f.filename);
+    const photos = newPhotos.length ? newPhotos : saved;
+    if (photos.length < 2) { cleanup(); return res.status(400).json({ error: 'Two photos are required: the piece in its box with the cushioning visible, and the sealed box.' }); }
+    if (!(req.body.confirm === '1' || req.body.confirm === 'true' || req.body.confirm === 'on')) { cleanup(); return res.status(400).json({ error: 'Confirm that the piece is packed to the requirements.' }); }
+
+    const weightLb = parseFloat(req.body.weight_lb);
+    const dims = { length: parseFloat(req.body.length), width: parseFloat(req.body.width), height: parseFloat(req.body.height) };
+    if (!(weightLb > 0 && weightLb <= 70)) { cleanup(); return res.status(400).json({ error: 'Enter the packed weight in pounds (up to 70).' }); }
+    if (![dims.length, dims.width, dims.height].every(n => n > 0 && n <= 108)) { cleanup(); return res.status(400).json({ error: 'Enter the outer box length, width and height in inches.' }); }
+
+    db.prepare("UPDATE sales SET packing_photos=?, packing_confirmed_at=datetime('now'), packed_weight_oz=?, packed_dims=? WHERE id=?")
+      .run(JSON.stringify(photos), Math.ceil(weightLb * 16), JSON.stringify(dims), sale.id);
+    const fresh = db.prepare("SELECT * FROM sales WHERE id=?").get(sale.id);
+
+    if (!SHIPPO_API_KEY) {
+      await sendEmail(NOTIFY_EMAIL, `[Heirloom] Label needed — sale ${sale.id}`, `Packing photos are in for "${listing.title}" but Shippo is not configured. Create the label manually.`).catch(()=>{});
+      return res.status(503).json({ error: 'Your photos are saved. We could not create the label automatically, so we will email it to you shortly.' });
+    }
+    try {
+      const label = await generateLabelForSale(fresh, listing);
+      await sendEmail(NOTIFY_EMAIL, `[Heirloom] Label released: ${listing.title}`,
+        `Sale ID: ${sale.id}\nSeller: ${listing.seller_email}\nTracking: ${label.trackingNumber}\nInsured: $${(fresh.insured_value/100).toFixed(2)} (insurer charged $${label.insuranceCost}, buyer paid $${((fresh.insurance_charged||0)/100).toFixed(2)})\nSignature: ${label.signature ? 'yes' : 'no'}\nPacked: ${weightLb} lb, ${dims.length} x ${dims.width} x ${dims.height} in\nPacking photos:\n${photos.map(p => BASE_URL + p).join('\n')}`
+      ).catch(()=>{});
+      res.json({ success: true, labelUrl: label.labelUrl, trackingNumber: label.trackingNumber, insured: label.insured, signature: label.signature });
+    } catch (labelErr) {
+      console.error('[ship] label error:', labelErr.message);
+      await sendEmail(NOTIFY_EMAIL, `[Heirloom] Label FAILED — sale ${sale.id}`,
+        `Sale ID: ${sale.id}\nListing: ${listing.title}\nSeller: ${listing.seller_email}\nBuyer: ${sale.buyer_email}\n\nReason: ${labelErr.message}\n\nPacking photos are saved:\n${photos.map(p => BASE_URL + p).join('\n')}\n\nRetry: POST /admin/retry-label {adminKey, saleId: "${sale.id}"}`
+      ).catch(()=>{});
+      res.status(502).json({ error: 'Your photos are saved. We could not create the label automatically, so we will email it to you shortly.' });
+    }
+  } catch (err) { console.error('[ship] error:', err); res.status(500).json({ error: err.message }); }
+});
+
 // ── SHIPPO TRACKING WEBHOOK ───────────────────────────────────────────────────
 // Shippo fires track_updated when carrier status changes.
 // Register this URL in Shippo dashboard: https://heirloomtrades.com/webhooks/shippo
@@ -2129,7 +2375,7 @@ app.post('/webhooks/shippo', express.json(), async (req, res) => {
     }
 
     const deliveredAt = new Date().toISOString();
-    const payoutAfter = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+    const payoutAfter = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(); // 72-hour buyer window
 
     db.prepare("UPDATE sales SET status='delivered', delivered_at=?, payout_after=? WHERE id=?")
       .run(deliveredAt, payoutAfter, sale.id);
@@ -2144,6 +2390,7 @@ app.post('/webhooks/shippo', express.json(), async (req, res) => {
        <div style="background:#EBF4EF;border:1px solid #1D5C3A;padding:16px 20px;margin-bottom:20px;">
          <p style="font-size:14px;font-weight:700;color:#1D5C3A;margin:0 0 8px;">🛡️ You have 72 hours to flag any issues</p>
          <p style="font-size:13px;color:#333;margin:0 0 8px;">Item not as described? Damaged? Flag it before <strong>${deadline}</strong> and we'll step in before any money moves.</p>
+         <p style="font-size:13px;color:#333;margin:0 0 8px;">Photograph the box before you open it. If anything is damaged, keep the box and every bit of packing material. The insurance claim needs them.</p>
          <a href="${flagUrl}" style="display:inline-block;background:#1D5C3A;color:white;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Report a Problem →</a>
        </div>
        <p style="font-size:12px;color:#888;margin:0;">No issues? No action needed — the seller is paid out automatically after ${deadline}.</p>`
@@ -2227,11 +2474,13 @@ app.post('/webhook', async (req, res) => {
 
     if (listing && sale) {
       // ── Buyer order confirmation email ────────────────────────────────────
-      const priceFmt = `$${(sale.amount / 100).toFixed(2)}`;
+      const insuredShipCents = (sale.shipping_charged || 0) + (sale.insurance_charged || 0);
+      const priceFmt = `$${((sale.amount + insuredShipCents) / 100).toFixed(2)}`;
       const isPickupConfirm = sale.delivery_type === 'local_pickup' || sale.delivery_type === 'pickup';
       const shippingLine = isPickupConfirm
         ? `<p style="font-size:13px;color:#555;margin:8px 0 0;">Delivery: <strong>Local pickup</strong> — the seller will reach out to arrange.</p>`
-        : `<p style="font-size:13px;color:#555;margin:8px 0 0;">A prepaid shipping label has been sent to the seller. You'll get a tracking number by email once it ships.</p>`;
+        : `<p style="font-size:13px;color:#555;margin:8px 0 0;">Item $${(sale.amount / 100).toFixed(2)} · Insured shipping $${(insuredShipCents / 100).toFixed(2)}</p>
+           <p style="font-size:13px;color:#555;margin:8px 0 0;">Your piece ships insured for $${((sale.insured_value || sale.amount) / 100).toFixed(2)}${sale.signature_required ? ', with a signature required on delivery' : ''}. The seller packs it to our requirements and sends us photos of the packed box before the label is released. You'll get a tracking number by email once it ships.</p>`;
       await sendEmail(sale.buyer_email, `Order confirmed: ${listing.title}`, emailTemplate('Order Confirmed ✓',
         `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;">Thanks for your purchase on Heirloom! Here's your order summary.</p>
          <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;">
@@ -2295,60 +2544,36 @@ app.post('/webhook', async (req, res) => {
         }
       }
 
-      if (!isPickup && !isDetour && SHIPPO_API_KEY) {
+      // Shipped sales: the label is NOT created here. The seller packs the piece to the
+      // requirements below, uploads photos of the packed box in the portal, and the insured
+      // label is released then (POST /seller/sales/:id/ship → generateLabelForSale).
+      let packLink = `${BASE_URL}/portal`;
+      if (!isPickup && !isDetour) {
         try {
-          // Look up seller's saved shipping address
-          const sellerAddr = db.prepare("SELECT ship_name, ship_street1, ship_city, ship_state, ship_zip, ship_phone FROM seller_sessions WHERE email=? AND used=1 AND ship_street1 IS NOT NULL ORDER BY created_at DESC LIMIT 1").get(listing.seller_email);
-          if (sellerAddr && sale.buyer_street1) {
-            const label = await createShippingLabel({
-              fromAddress: {
-                name:    sellerAddr.ship_name,
-                street1: sellerAddr.ship_street1,
-                city:    sellerAddr.ship_city,
-                state:   sellerAddr.ship_state,
-                zip:     sellerAddr.ship_zip,
-                phone:   sellerAddr.ship_phone || '',
-                email:   listing.seller_email,
-                country: 'US'
-              },
-              toAddress: {
-                name:    sale.buyer_name || sale.buyer_email,
-                street1: sale.buyer_street1,
-                city:    sale.buyer_city,
-                state:   sale.buyer_state,
-                zip:     sale.buyer_zip,
-                country: 'US'
-              },
-              weightOz: listing.weight_oz || 16,
-              listingTitle: listing.title
-            });
-            labelUrl       = label.labelUrl;
-            trackingNumber = label.trackingNumber;
-            trackingUrl    = label.trackingUrl;
-            db.prepare("UPDATE sales SET label_url=?, tracking_number=?, tracking_url=?, shippo_tracker_id=? WHERE id=?").run(labelUrl, trackingNumber, trackingUrl, label.trackerObjectId || null, sale.id);
-            console.log(`Label generated: ${trackingNumber} (${label.carrier} ${label.service} $${label.rate})`);
-          } else {
-            console.warn('Shippo label skipped — missing seller address or buyer address');
-            // Alert admin so we can follow up manually
-            await sendEmail(NOTIFY_EMAIL, `[Heirloom] Label NOT generated — sale ${sale.id}`,
-              `Sale ID: ${sale.id}\nListing: ${listing.title}\nSeller: ${listing.seller_email}\nBuyer: ${sale.buyer_email}\n\nReason: ${!sellerAddr ? 'Seller has no shipping address saved' : 'Buyer address missing'}\n\nFix: have seller add address at heirloomtrades.com/sell, then use admin retry endpoint:\nPOST /admin/retry-label?adminKey=KEY&saleId=${sale.id}`
-            ).catch(()=>{});
-          }
-        } catch(shipErr) {
-          console.error('Shippo label error:', shipErr.message);
+          // One-time login link so the seller lands in the portal signed in
+          const packToken = uuidv4() + uuidv4();
+          db.prepare("INSERT INTO seller_sessions (id, email, token, role, expires_at) VALUES (?, ?, ?, 'seller', ?)")
+            .run(uuidv4(), listing.seller_email, packToken, new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString());
+          packLink = `${BASE_URL}/portal?token=${packToken}`;
+        } catch (e) { console.warn('[webhook] pack link token failed:', e.message); }
+        if (!sale.buyer_street1) {
+          await sendEmail(NOTIFY_EMAIL, `[Heirloom] Buyer address missing — sale ${sale.id}`,
+            `Sale ID: ${sale.id}\nListing: ${listing.title}\nSeller: ${listing.seller_email}\nBuyer: ${sale.buyer_email}\n\nThe sale was paid without a buyer shipping address, so the label cannot be created until one is added.`
+          ).catch(()=>{});
         }
       }
+      const insuredFmt = `$${((sale.insured_value || sale.amount) / 100).toFixed(2)}`;
 
       // Email seller
       const sellerLabelSection = isPickup
         ? `<p style="font-size:13px;color:#555;margin:8px 0 0;">📍 Buyer will pick up — coordinate directly with them.</p>`
         : isDetour
         ? `<p style="font-size:13px;color:#555;margin:8px 0 0;">🚗 <strong>Detour regional delivery</strong> — a courier will contact you to arrange pickup.${detourJobId ? ` Job ID: ${detourJobId}` : ''}</p>`
-        : labelUrl
-          ? `<p style="font-size:13px;color:#555;margin:8px 0 0;">📦 Your prepaid shipping label is ready:</p>
-             <a href="${labelUrl}" style="display:inline-block;margin-top:8px;background:#1A1A14;color:#C8613F;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Download Label →</a>
-             <p style="font-size:12px;color:#888;margin:8px 0 0;">Tracking: ${trackingNumber}<br>Drop off at any USPS location.</p>`
-          : `<p style="font-size:13px;color:#555;margin:8px 0 0;">📦 A shipping label will be sent separately. Check back in a moment.</p>`;
+        : `<p style="font-size:14px;font-weight:700;color:#1A1A14;margin:14px 0 4px;">Next: pack it, photograph it, get your label</p>
+           <p style="font-size:13px;color:#555;margin:0;">This shipment is insured for ${insuredFmt}${sale.signature_required ? ' and needs a signature on delivery' : ''}. The insurer only pays a claim if the box was packed like this:</p>
+           ${packingListHtml(listing.category)}
+           <p style="font-size:13px;color:#555;margin:10px 0 0;">Take two photos: the piece in its box before you close it, and the sealed box. Upload them with the packed weight and box size, and your prepaid label is issued right away.</p>
+           <a href="${packLink}" style="display:inline-block;margin-top:10px;background:#1A1A14;color:#C8613F;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Upload packing photos →</a>`;
 
       await sendEmail(listing.seller_email, `Your ${listing.title} sold! 🎉`, emailTemplate('Item Sold!',
         `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;">Hi ${listing.seller_name}, your <strong>${listing.title}</strong> just sold!</p>
@@ -2356,7 +2581,7 @@ app.post('/webhook', async (req, res) => {
            <p style="font-size:13px;color:#888;margin:0 0 4px;">Your payout</p>
            <p style="font-size:28px;font-weight:700;color:#1A1A14;margin:0;">$${(sale.seller_payout/100).toFixed(2)}</p>
            ${sellerLabelSection}
-           <p style="font-size:12px;color:#888;margin:8px 0 0;">Payout released 72 hours after delivery confirmation (or 7 days from purchase if tracking isn't updated).</p>
+           <p style="font-size:12px;color:#888;margin:12px 0 0;">Payout released 72 hours after delivery confirmation (or 7 days after the label is created if tracking isn't updated).</p>
          </div>`
       ));
 
@@ -2372,18 +2597,18 @@ app.post('/webhook', async (req, res) => {
           ? `<p style="font-size:13px;color:#555;margin:0 0 10px;">📦 Your item has been shipped.</p>
              <p style="font-size:13px;color:#555;margin:0 0 4px;"><strong>Tracking:</strong> ${trackingNumber}</p>
              ${trackingUrl ? `<a href="${trackingUrl}" style="display:inline-block;background:#C8613F;color:white;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;margin-top:8px;">Track Package →</a>` : ''}`
-          : `<p style="font-size:13px;color:#555;margin:8px 0 0;">📦 Your item will ship soon — you'll receive a tracking number once it's on its way.</p>`;
+          : `<p style="font-size:13px;color:#555;margin:8px 0 0;">📦 Your piece ships insured for ${insuredFmt}${sale.signature_required ? ', signature required on delivery' : ''}. You'll receive a tracking number once it's on its way.</p>`;
 
       await sendEmail(sale.buyer_email, `Order confirmed: ${listing.title}`, emailTemplate('Order Confirmed ✓',
         `<p style="font-size:15px;color:#1A1A14;margin:0 0 16px;">Thanks for your purchase! Your <strong>${listing.title}</strong> is confirmed.</p>
          <div style="background:#E8E0D0;padding:16px 20px;margin-bottom:20px;">
            <p style="font-size:13px;color:#888;margin:0 0 4px;">Amount paid</p>
-           <p style="font-size:28px;font-weight:700;color:#1A1A14;margin:0 0 16px;">$${(sale.amount/100).toFixed(2)}</p>
+           <p style="font-size:28px;font-weight:700;color:#1A1A14;margin:0 0 16px;">${priceFmt}</p>
            ${buyerPickupNote}
          </div>
          <div style="background:#EBF4EF;border:1px solid #1D5C3A;padding:16px 20px;margin-bottom:20px;">
            <p style="font-size:14px;font-weight:700;color:#1D5C3A;margin:0 0 8px;">🛡️ Heirloom Buyer Protection</p>
-           <p style="font-size:13px;color:#333;margin:0 0 8px;">The seller's payout is held until <strong>72 hours after delivery</strong>. If the item doesn't arrive, isn't as described, or something is wrong — flag it before <strong>${protectionDeadline}</strong> and we'll step in.</p>
+           <p style="font-size:13px;color:#333;margin:0 0 8px;">The seller's payout is held until <strong>72 hours after delivery</strong>. If the item doesn't arrive, isn't as described, or arrives damaged, report it within that window and we'll step in. If it is damaged, keep the box and all the packing material.</p>
            <a href="${flagUrl}" style="display:inline-block;background:#1D5C3A;color:white;padding:10px 20px;font-size:13px;font-weight:600;text-decoration:none;">Report a Problem →</a>
          </div>
          <p style="font-size:12px;color:#888;margin:0;">Questions? Reply to this email and we'll help.</p>`
@@ -2402,7 +2627,7 @@ app.post('/webhook', async (req, res) => {
         ));
       }
 
-      await sendEmail(NOTIFY_EMAIL, `[Heirloom] SOLD: ${listing.title}`, `Seller: ${listing.seller_email}\nPayout: $${(sale.seller_payout/100).toFixed(2)}\nLabel: ${labelUrl || 'not generated'}\nTracking: ${trackingNumber || 'n/a'}`);
+      await sendEmail(NOTIFY_EMAIL, `[Heirloom] SOLD: ${listing.title}`, `Seller: ${listing.seller_email}\nPayout: $${(sale.seller_payout/100).toFixed(2)}\nBuyer paid: ${priceFmt} (item $${(sale.amount/100).toFixed(2)}, shipping $${((sale.shipping_charged||0)/100).toFixed(2)}, insurance $${((sale.insurance_charged||0)/100).toFixed(2)})\n${isPickup ? 'Local pickup, no label.' : isDetour ? 'Detour delivery.' : `Insured for ${insuredFmt}. Signature: ${sale.signature_required ? 'yes' : 'no'}. Label is released when the seller uploads packed-box photos.`}`);
     }
     console.log('Sold:', listingId);
   }
@@ -2696,6 +2921,8 @@ app.post('/admin/release-payouts', async (req, res) => {
       JOIN listings l ON s.listing_id = l.id
       WHERE s.status IN ('delivered', 'pending_shipment')
         AND s.buyer_flagged = 0
+        -- a shipped sale with no label yet has not left the seller; never release it on the clock alone
+        AND (s.status = 'delivered' OR COALESCE(s.delivery_type,'ship') != 'ship' OR s.tracking_number IS NOT NULL)
         AND (
           (s.payout_after IS NOT NULL AND s.payout_after <= ?)
           OR (s.payout_after IS NULL AND s.created_at <= datetime(?, '-7 days'))
@@ -2734,7 +2961,7 @@ app.post('/sales/:id/flag', async (req, res) => {
     const listing = db.prepare("SELECT title FROM listings WHERE id=?").get(sale.listing_id);
     await sendEmail(process.env.NOTIFY_EMAIL || 'ccroberts10@gmail.com',
       `[Heirloom] DISPUTE: ${listing?.title || sale.listing_id}`,
-      `Sale ID: ${sale.id}\nBuyer: ${sale.buyer_email}\nReason: ${reason}\nAmount: $${(sale.amount/100).toFixed(2)}\nSeller payout HELD.`
+      `Sale ID: ${sale.id}\nBuyer: ${sale.buyer_email}\nReason: ${reason}\nAmount: $${(sale.amount/100).toFixed(2)}\nSeller payout HELD.\n\nInsured value: $${((sale.insured_value||0)/100).toFixed(2)}\nTracking: ${sale.tracking_number || 'n/a'}\nDelivered: ${sale.delivered_at || 'not confirmed'}\nSeller's packing photos:\n${(() => { try { return JSON.parse(sale.packing_photos || '[]').map(p => BASE_URL + p).join('\n') || 'none on file'; } catch (e) { return 'none on file'; } })()}\n\nFor damage or loss: get the buyer's photos (damage, box, packing, label), then file the claim from the shipment in Shippo.`
     );
 
     res.json({ success: true, message: 'Your dispute has been filed. We will review and follow up within 24 hours. The seller payout is on hold.' });
@@ -3200,7 +3427,7 @@ app.get('/listing/:idslug', (req, res) => {
       </div>
       <div class="cta-bar">
         <a class="cta-btn" href="${SITE_URL}/marketplace#${listing.id}">Buy on Heirloom →</a>
-        <div class="cta-sub">Secure checkout · Insured shipping · Maker and provenance details are seller-stated</div>
+        <div class="cta-sub">Secure checkout · Ships insured for $${(insuredValueFor(listing.price) / 100).toFixed(2)}${needsSignature(listing.price, listing.category) ? ' · Signature on delivery' : ''} · Maker and provenance details are seller-stated</div>
       </div>
       ${(() => { const g = CATEGORY_GROUPS.find(g => g.cats.includes(listing.category)); return g ? `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #1a1a1a;font-size:12px;color:#555;">Browse more <a href="${SITE_URL}/gear/${g.slug}" style="color:#C8613F;text-decoration:none;">${g.label}</a> for sale on Heirloom</div>` : ''; })()}
       ${keywords ? `<div class="section-label" style="margin-top:28px">Tags</div><div class="keywords-list">${keywords}</div>` : ''}
@@ -4583,28 +4810,18 @@ setInterval(applyConsignDiscounts, 24 * 60 * 60 * 1000);
 // POST /admin/retry-label — regenerate shipping label for a sale (use when label failed at checkout)
 app.post('/admin/retry-label', async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
-  const { adminKey, saleId } = req.body;
+  // allowUninsured: true buys the label even if the insurer's fee is not on the rate (use with care).
+  // This admin route does not require packing photos; it is the manual override.
+  const { adminKey, saleId, allowUninsured } = req.body;
   if (adminKey !== process.env.ADMIN_KEY) return res.status(401).json({ error: 'Unauthorized' });
   try {
     const sale = db.prepare("SELECT * FROM sales WHERE id=?").get(saleId);
     if (!sale) return res.status(404).json({ error: 'Sale not found' });
     const listing = db.prepare("SELECT * FROM listings WHERE id=?").get(sale.listing_id);
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
-    const sellerAddr = db.prepare("SELECT ship_name, ship_street1, ship_city, ship_state, ship_zip, ship_phone FROM seller_sessions WHERE email=? AND used=1 AND ship_street1 IS NOT NULL ORDER BY created_at DESC LIMIT 1").get(listing.seller_email);
-    if (!sellerAddr) return res.status(400).json({ error: 'Seller has no shipping address saved — have them add it at heirloomtrades.com/sell first' });
-    if (!sale.buyer_street1) return res.status(400).json({ error: 'Sale has no buyer address' });
-    const label = await createShippingLabel({
-      fromAddress: { name: sellerAddr.ship_name, street1: sellerAddr.ship_street1, city: sellerAddr.ship_city, state: sellerAddr.ship_state, zip: sellerAddr.ship_zip, phone: sellerAddr.ship_phone || '', email: listing.seller_email, country: 'US' },
-      toAddress:   { name: sale.buyer_name || sale.buyer_email, street1: sale.buyer_street1, city: sale.buyer_city, state: sale.buyer_state, zip: sale.buyer_zip, country: 'US' },
-      weightOz: listing.weight_oz || 16,
-      listingTitle: listing.title
-    });
-    db.prepare("UPDATE sales SET label_url=?, tracking_number=?, tracking_url=?, shippo_tracker_id=? WHERE id=?").run(label.labelUrl, label.trackingNumber, label.trackingUrl, label.trackerObjectId || null, sale.id);
-    // Email seller the label
-    await sendEmail(listing.seller_email, `Your shipping label for "${listing.title}"`,
-      `<p>Your shipping label is ready:</p><p><a href="${label.labelUrl}">Download Label (PDF)</a></p><p>Tracking: ${label.trackingNumber}</p>`
-    );
-    res.json({ success: true, labelUrl: label.labelUrl, trackingNumber: label.trackingNumber });
+    // Sends the label to the seller and tracking to the buyer
+    const label = await generateLabelForSale(sale, listing, { allowUninsured: !!allowUninsured });
+    res.json({ success: true, labelUrl: label.labelUrl, trackingNumber: label.trackingNumber, insured: label.insured, insuranceCost: label.insuranceCost, signature: label.signature });
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -4613,8 +4830,10 @@ app.listen(PORT, () => console.log(`Heirloom Marketplace running on port ${PORT}
 // Auto-release payouts 72h after delivery (runs hourly)
 async function releasePayouts() {
   try {
-    const cutoff  = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
-    const pending = db.prepare("SELECT s.*, l.stripe_account_id FROM sales s JOIN listings l ON s.listing_id=l.id WHERE s.status='delivered' AND s.created_at<?").all(cutoff);
+    // Release only when the 72-hour window after delivery has passed (payout_after) and the
+    // buyer has not reported a problem. A reported sale stays held until an admin resolves it.
+    const now     = new Date().toISOString();
+    const pending = db.prepare("SELECT s.*, l.stripe_account_id FROM sales s JOIN listings l ON s.listing_id=l.id WHERE s.status='delivered' AND s.buyer_flagged=0 AND s.payout_after IS NOT NULL AND s.payout_after<=?").all(now);
     for (const sale of pending) {
       try {
         db.prepare("UPDATE sales SET status='paid_out' WHERE id=?").run(sale.id);

@@ -287,7 +287,7 @@ let allListings=[],currentListing=null,stripe=null,cardElement=null;
 
 async function loadListings(){
   try{
-    const res=await fetch(`${API}/listings`);
+    const res=await fetch(`${API}/listings?t=${Date.now()}`);
     const data=await res.json();
     allListings=data.listings||[];
     const params=new URLSearchParams(location.search);
@@ -369,13 +369,19 @@ function renderGrid(listings){
         <div class="card-title">${l.title}</div>
         <div class="card-footer">
           <div class="card-price">$${Number(l.price).toFixed(0)}</div>
-          <div class="card-ship">${l.allows_pickup?'📍 pickup avail · ':''} ${l.shipping_estimate>0?`+$${Number(l.shipping_estimate).toFixed(0)} ship`:'free ship'}</div>
+          <div class="card-ship">${l.allows_pickup?'📍 pickup avail · ':''} +$${insuredShip(l).toFixed(2)} insured ship</div>
         </div>
         ${walletBadge}
         ${communityBadge}
       </div>
     </div>`;
   }).join('');
+}
+
+// Insured shipping = the seller's shipping price plus insurance on the sale price (both in dollars)
+function insuredShip(l){return Number(l.shipping_estimate||0)+Number(l.insurance||0);}
+function insuredNote(l){
+  return `Insured for $${Number(l.insured_value||l.price).toFixed(2)}${l.signature_required?' · signature required on delivery':''}`;
 }
 
 async function openListing(id){
@@ -387,7 +393,7 @@ async function openListing(id){
       const cf=document.getElementById('catFilter');
       sessionStorage.setItem('gk_state',JSON.stringify({q:si?.value||'',cat:cf?.value||''}));
     }catch(e){}
-    const res=await fetch(`${API}/listings/${id}`);
+    const res=await fetch(`${API}/listings/${id}?t=${Date.now()}`);
     const data=await res.json();
     currentListing=data.listing;
     renderModal(currentListing);
@@ -420,13 +426,13 @@ function renderModal(l){
   } else {
     gallery.innerHTML=`<div style="width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:64px;color:var(--border);">◉</div>`;
   }
-  const total=(l.price+(l.shipping_estimate||0)).toFixed(2);
+  const total=(l.price+insuredShip(l)).toFixed(2);
   document.getElementById('modalBody').innerHTML=`
     <div class="modal-cat">${l.category}</div>
     <div class="modal-title">${l.title}</div>
     <div class="modal-price-row">
       <div class="modal-price">$${Number(l.price).toFixed(0)}</div>
-      <div class="modal-ship-tag">${l.shipping_estimate>0?`+$${Number(l.shipping_estimate).toFixed(0)} shipping`:'free shipping'}</div>
+      <div class="modal-ship-tag">+$${insuredShip(l).toFixed(2)} insured shipping</div>
     </div>
     <div><span class="cond-badge">${l.condition}</span></div>
     <div class="modal-tabs">
@@ -438,8 +444,9 @@ function renderModal(l){
       <div class="split-box" style="margin-top:12px;">
         <div class="split-label">What you pay</div>
         <div class="split-row"><span>Item</span><span>$${Number(l.price).toFixed(2)}</span></div>
-        ${l.shipping_estimate>0?`<div class="split-row"><span>Shipping</span><span>$${Number(l.shipping_estimate).toFixed(2)}</span></div>`:''}
+        <div class="split-row"><span>Insured shipping</span><span>$${insuredShip(l).toFixed(2)}</span></div>
         <div class="split-row total"><span>Total</span><span>$${total}</span></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5;">${insuredNote(l)}. The seller packs to our requirements and sends photos of the packed box before the label is released.</div>
       </div>
     </div>
     <div class="tab-panel" id="tab-ask">
@@ -528,7 +535,7 @@ function openCheckout(){
 
   function renderCheckout(){
     const isPickup = window._checkoutDelivery === 'local_pickup';
-    const shippingCents = isPickup ? 0 : (l.shipping_estimate || 0);
+    const shippingCents = isPickup ? 0 : insuredShip(l); // dollars: shipping + insurance
     const totalCents = l.price + shippingCents;
     const total = totalCents.toFixed(2);
 
@@ -559,7 +566,7 @@ function openCheckout(){
         <div class="form-label">Delivery method</div>
         <label style="display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid ${!isPickup?'var(--orange)':'var(--border)'};border-radius:8px;cursor:pointer;">
           <input type="radio" name="co_delivery" value="ship" ${!isPickup?'checked':''} onchange="window._checkoutDelivery='ship';renderCheckoutInner()" style="accent-color:var(--orange);">
-          <span style="font-size:13px;">📦 Ship — <strong>+$${Number(l.shipping_estimate||0).toFixed(0)}</strong> prepaid label</span>
+          <span style="font-size:13px;">📦 Ship — <strong>+$${insuredShip(l).toFixed(2)}</strong> insured shipping</span>
         </label>
         <label style="display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid ${isPickup?'var(--orange)':'var(--border)'};border-radius:8px;cursor:pointer;">
           <input type="radio" name="co_delivery" value="local_pickup" ${isPickup?'checked':''} onchange="window._checkoutDelivery='local_pickup';renderCheckoutInner()" style="accent-color:var(--orange);">
@@ -592,13 +599,13 @@ function openCheckout(){
         </div>
         <div class="split-box">
           <div class="split-row"><span>Item</span><span>$${Number(l.price).toFixed(2)}</span></div>
-          ${!isPickup&&shippingCents>0?`<div class="split-row"><span>Shipping</span><span>$${Number(shippingCents).toFixed(2)}</span></div>`:''}
+          ${!isPickup?`<div class="split-row"><span>Insured shipping</span><span>$${Number(shippingCents).toFixed(2)}</span></div>`:''}
           ${isPickup?`<div class="split-row"><span>Local pickup</span><span>$0.00</span></div>`:''}
           ${useWallet&&walletApplied>0?`<div class="split-row" style="color:#1D5C3A;font-weight:600;"><span>💚 Heirloom credits</span><span>−$${(walletApplied/100).toFixed(2)}</span></div>`:''}
           <div class="split-row total"><span>Total</span><span>$${useWallet?(chargeTotal/100).toFixed(2):total}</span></div>
         </div>
         <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;font-size:15px;" onclick="submitCheckout()" id="payBtn" data-secret="" data-use-wallet="${useWallet}" data-wallet-applied="${walletApplied}">Pay $${useWallet?(chargeTotal/100).toFixed(2):total}</button>
-        <div class="modal-fine">Secured by Stripe${isPickup?' · Seller arranges pickup in Durango':' · Prepaid label emailed to seller'}</div>
+        <div class="modal-fine">Secured by Stripe${isPickup?' · Seller arranges pickup in Durango':' · '+insuredNote(l)}</div>
       </div>`;
     // Wire email blur → load card element once email is valid
     setTimeout(()=>{
@@ -730,11 +737,12 @@ async function submitCheckout(){
   const{error}=await stripe.confirmCardPayment(finalSecret,{payment_method:{card:cardElement,billing_details:{email,name}}});
   if(error){
     document.getElementById('cardErr').textContent=error.message;
-    const shippingCents=(window._checkoutDelivery==='local_pickup')?0:(currentListing.shipping_estimate||0);
+    const shippingCents=(window._checkoutDelivery==='local_pickup')?0:insuredShip(currentListing);
     const rawTotal=currentListing.price+shippingCents;
     const walletApplied=parseInt(btn.dataset.walletApplied||'0');
-    const displayTotal=Math.max(0.50,rawTotal-walletApplied);
-    btn.disabled=false;btn.textContent=`Pay $${(displayTotal/100).toFixed(2)}`;
+    // rawTotal is in dollars; wallet credit (if any) is in cents
+    const displayTotal=Math.max(0.50,rawTotal-walletApplied/100);
+    btn.disabled=false;btn.textContent=`Pay $${displayTotal.toFixed(2)}`;
   }else{
     const isLoggedIn=!!window._buyerSession;
     if(isLoggedIn){

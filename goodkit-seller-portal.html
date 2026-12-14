@@ -134,6 +134,19 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
 .sale-gross{font-family:var(--mono);color:var(--ink);}
 .sale-net{font-family:var(--mono);color:var(--orange);font-weight:500;}
 .sale-date{color:var(--muted);font-size:12px;}
+.sale-card{border-bottom:1px solid var(--border);padding:6px 0 14px;}
+.sale-status{font-size:12px;color:var(--muted);margin-bottom:8px;}
+.ship-box{background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px;max-width:640px;}
+.ship-title{font-weight:700;font-size:14px;}
+.ship-p{font-size:13px;line-height:1.5;margin:0;}
+.ship-list{font-size:13px;line-height:1.55;margin:0;padding-left:20px;}
+.ship-list li{margin-bottom:4px;}
+.ship-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.ship-grid label{font-size:11px;font-weight:600;display:flex;flex-direction:column;gap:4px;}
+@media(max-width:560px){.ship-grid{grid-template-columns:repeat(2,1fr);}}
+.ship-check{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;cursor:pointer;}
+.ship-check input{margin-top:3px;width:16px;height:16px;accent-color:var(--orange);flex-shrink:0;}
+.ship-done{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);}
 /* CREATE */
 .create-form{display:flex;flex-direction:column;gap:16px;max-width:640px;}
 .drop-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:28px;text-align:center;cursor:pointer;transition:border-color 0.15s;background:var(--bg-subtle);}
@@ -434,8 +447,8 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
         <div class="form-group">
           <label class="form-label">Shipping</label>
           <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:12px 14px;">
-            <div style="font-weight:700;font-size:13px;">📦 Prepaid label — buyer pays shipping</div>
-            <div style="font-size:11px;color:var(--ink-soft);margin-top:2px;">We generate a label once sold. Choose weight tier below.</div>
+            <div style="font-weight:700;font-size:13px;">📦 Insured prepaid label — buyer pays shipping and insurance</div>
+            <div style="font-size:11px;color:var(--ink-soft);margin-top:2px;">Every piece ships insured for its sale price. When it sells, you pack it to our requirements and upload two photos of the packed box, then your label is issued. Choose a weight tier below.</div>
           </div>
           <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;font-size:13px;">
             <input type="checkbox" id="allowsPickup" style="accent-color:var(--orange);width:16px;height:16px;">
@@ -458,7 +471,7 @@ nav{position:sticky;top:0;z-index:100;background:var(--ink);display:flex;align-i
               <div class="tier-name">LG</div><div class="tier-range">20+ lb</div><div class="tier-price">$45 label</div>
             </div>
           </div>
-          <div class="form-hint" style="margin-top:5px;">Shipping passed to buyer. Choose based on packed weight.</div>
+          <div class="form-hint" style="margin-top:5px;">Shipping and insurance are paid by the buyer. Choose based on packed weight, including the outer box.</div>
         </div>
         <div class="fee-box" id="feeCalc">
           <div class="fee-row"><span>Your price</span><span id="fcPrice">—</span></div>
@@ -547,7 +560,7 @@ function showLogin(){
 async function loadDash(tok){
   SESSION=tok;
   try{
-    const r=await fetch(API+'/seller/portal?token='+tok);
+    const r=await fetch(API+'/seller/portal?token='+tok+'&t='+Date.now());
     if(!r.ok){clearS();showLogin();return;}
     const d=await r.json();
     if(!d.success){clearS();showLogin();return;}
@@ -574,6 +587,7 @@ async function loadDash(tok){
     renderMessages(d.threads||[], d.listings||[]);
     renderSales(d.sales||[]);
     if(d.stats) renderStatTiles(d.stats);
+    if((d.sales||[]).some(x=>x.needs_packing)){ try{switchTab('sales');}catch(e){} }
     loadCommunities();
   }catch(e){showLogin();}
 }
@@ -725,7 +739,7 @@ async function connectStripe(){
 
 async function loadDashData(){
   try{
-    const r=await fetch(API+'/seller/portal?token='+SESSION);
+    const r=await fetch(API+'/seller/portal?token='+SESSION+'&t='+Date.now());
     if(!r.ok){clearS();showLogin();return;}
     const d=await r.json();
     if(!d.success){clearS();showLogin();return;}
@@ -837,11 +851,12 @@ async function requestPayout(){
 
 function renderStats(listings,sales){
   const active=listings.filter(l=>l.status==='active').length;
-  const gross=sales.reduce((s,x)=>s+(x.amount||0),0)/100;
+  const gross=sales.reduce((s,x)=>s+Number(x.amount||0),0); // amounts arrive in dollars
+  const net=sales.reduce((s,x)=>s+Number(x.seller_payout||0),0);
   document.getElementById('statListings').textContent=active;
   document.getElementById('statSales').textContent=sales.length;
   document.getElementById('statGross').textContent='$'+gross.toFixed(0);
-  document.getElementById('statNet').textContent='$'+(gross*0.88).toFixed(0);
+  document.getElementById('statNet').textContent='$'+net.toFixed(0);
 }
 
 function renderListings(listings){
@@ -1081,16 +1096,85 @@ async function sendReply(id){
 function renderSales(sales){
   const el=document.getElementById('salesList');
   if(!sales.length){el.innerHTML='<div class="empty">No sales yet.</div>';return;}
+  const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   el.innerHTML=sales.map(s=>{
-    const gross=(s.amount||0)/100, net=gross*0.88;
+    // amount and seller_payout arrive in dollars
+    const gross=Number(s.amount||0), net=Number(s.seller_payout||0);
     const date=new Date(s.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
-    return `<div class="sales-row">
-      <div class="sale-item">${s.listing_title||'Item'}</div>
-      <div class="sale-gross">$${gross.toFixed(2)}</div>
-      <div class="sale-net">$${net.toFixed(2)} you</div>
-      <div class="sale-date">${date}</div>
+    const isShip=(s.delivery_type||'ship')==='ship';
+    const protect=isShip?`Insured for $${Number(s.insured_value||gross).toFixed(2)}${s.signature_required?' · signature on delivery':''}`:'Local pickup';
+    let body='';
+    if(s.needs_packing){
+      const reqs=(s.packing&&s.packing.items||[]).map(i=>`<li>${esc(i)}</li>`).join('');
+      const shots=(s.packing&&s.packing.photos||[]).map(i=>`<li>${esc(i)}</li>`).join('');
+      body=`<div class="ship-box" id="ship-${s.id}">
+        <div class="ship-title">Pack it, photograph it, get your label</div>
+        <p class="ship-p">${protect}. The insurer only pays a claim if the box was packed like this:</p>
+        <ul class="ship-list">${reqs}</ul>
+        <p class="ship-p"><strong>Two photos are required before the label is issued:</strong></p>
+        <ol class="ship-list">${shots}</ol>
+        <input type="file" accept="image/*" multiple id="shipPhotos-${s.id}" class="form-input" style="padding:8px;">
+        <div class="ship-grid">
+          <label>Packed weight (lb)<input class="form-input" type="number" inputmode="decimal" min="0.1" max="70" step="0.1" id="shipWt-${s.id}" placeholder="8.5"></label>
+          <label>Length (in)<input class="form-input" type="number" inputmode="decimal" min="1" max="108" step="0.5" id="shipL-${s.id}" placeholder="18"></label>
+          <label>Width (in)<input class="form-input" type="number" inputmode="decimal" min="1" max="108" step="0.5" id="shipW-${s.id}" placeholder="18"></label>
+          <label>Height (in)<input class="form-input" type="number" inputmode="decimal" min="1" max="108" step="0.5" id="shipH-${s.id}" placeholder="16"></label>
+        </div>
+        <label class="ship-check"><input type="checkbox" id="shipOk-${s.id}"> <span>I packed this piece to the requirements above. I understand a damage claim can be refused, and I may be responsible, if it was not.</span></label>
+        <button class="btn btn-primary" id="shipBtn-${s.id}" onclick="submitPacking('${s.id}')">Upload photos and get label</button>
+        <div class="form-hint" style="margin-top:6px;">Measure the outer box. The label is bought for this exact weight and size.</div>
+      </div>`;
+    } else if(s.label_url){
+      body=`<div class="ship-done">
+        <a class="btn btn-primary btn-xs" href="${esc(s.label_url)}" target="_blank" rel="noopener">Download label</a>
+        <span>Tracking ${esc(s.tracking_number||'')}${s.tracking_url?` · <a href="${esc(s.tracking_url)}" target="_blank" rel="noopener">track</a>`:''} · ${protect}</span>
+      </div>`;
+    } else if(isShip&&s.status==='pending_shipment'){
+      body=`<div class="ship-done"><span>Photos received. Your label is on its way by email.</span></div>`;
+    }
+    const status={pending_shipment:s.label_url?'Label issued':'Awaiting packing',delivered:'Delivered',paid_out:'Paid out',refunded:'Refunded'}[s.status]||s.status;
+    return `<div class="sale-card">
+      <div class="sales-row" style="border-bottom:none;padding-bottom:4px;">
+        <div class="sale-item">${esc(s.title||'Item')}</div>
+        <div class="sale-gross">$${gross.toFixed(2)}</div>
+        <div class="sale-net">$${net.toFixed(2)} you</div>
+        <div class="sale-date">${date}</div>
+      </div>
+      <div class="sale-status">${esc(status)}${s.buyer_flagged?' · buyer reported a problem, payout on hold':''}</div>
+      ${body}
     </div>`;
   }).join('');
+}
+
+async function submitPacking(id){
+  const files=document.getElementById('shipPhotos-'+id).files;
+  const wt=document.getElementById('shipWt-'+id).value, L=document.getElementById('shipL-'+id).value;
+  const W=document.getElementById('shipW-'+id).value, H=document.getElementById('shipH-'+id).value;
+  if(files.length<2)return showToast('Add both photos: the open box and the sealed box','error');
+  if(files.length>6)return showToast('Six photos at most','error');
+  if(!(parseFloat(wt)>0)||!(parseFloat(L)>0)||!(parseFloat(W)>0)||!(parseFloat(H)>0))return showToast('Enter the packed weight and box size','error');
+  if(!document.getElementById('shipOk-'+id).checked)return showToast('Confirm the packing requirements','error');
+  const btn=document.getElementById('shipBtn-'+id);
+  btn.disabled=true;btn.textContent='Uploading…';
+  try{
+    const fd=new FormData();
+    fd.append('token',SESSION);fd.append('confirm','1');
+    fd.append('weight_lb',wt);fd.append('length',L);fd.append('width',W);fd.append('height',H);
+    for(const f of files)fd.append('photos',f);
+    const r=await fetch(API+'/seller/sales/'+id+'/ship',{method:'POST',body:fd});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.success){
+      showToast(d.error||'Upload failed. Try again.','error');
+      // 502/503: photos are saved and the label will follow by email
+      if(r.status===502||r.status===503){loadDashData();return;}
+      btn.disabled=false;btn.textContent='Upload photos and get label';return;
+    }
+    showToast('Label ready. It is also in your email.');
+    loadDashData();
+  }catch(e){
+    showToast('Upload failed. Check your connection and try again.','error');
+    btn.disabled=false;btn.textContent='Upload photos and get label';
+  }
 }
 
 function onDragOver(e){e.preventDefault();document.getElementById('dropZone').classList.add('over');}
