@@ -183,7 +183,7 @@ $('vis').onclick=async function(){var to=cur.visibility==='public'?'private':'pu
   try{await api('PUT','/api/collector/collections/'+cur.id,{visibility:to});say('cm',to==='public'?'Shared. Copy the link to send it.':'Now private.');await load(true)}catch(x){say('cm',x.message,1)}};
 $('cdel').onclick=async function(){if(!confirm('Delete this collection and all its pieces? This cannot be undone.'))return;try{await api('DELETE','/api/collector/collections/'+cur.id);cur=null;await load()}catch(x){say('cm',x.message,1)}};
 
-function fillForm(i){var f=$('ef');['title','category','condition','maker_name','tribe_affiliation','region','year_made','dimensions','materials','provenance','description','design','est_value','notes'].forEach(function(k){$(k).value=i?(i[k]||''):''});
+function fillForm(i){var f=$('ef');['title','category','condition','maker_name','tribe_affiliation','region','year_made','dimensions','materials','provenance','description','design','est_value','notes'].forEach(function(k){$(k).value=i?(i[k]||''):''});$('know').value='';try{$('aifh').textContent='Enter the size, add photos, then tap this. AI suggests a title, category, materials and a description. It never identifies makers or confirms authenticity, and it only fills blank boxes.'}catch(e){}
   var r=i?i.record||{}:{};$('rec_basis').value=r.basis||'';$('rec_signature').value=r.signature||'';$('rec_method').value=r.method||'';$('rec_paperwork').value=r.paperwork||'';$('rec_repairs').value=r.repairs||'';$('rec_repair_note').value=r.repair_note||'';
   $('rrw').style.display=$('rec_repairs').value==='yes'?'':'none';$('hidden').checked=!!(i&&i.hidden);$('photos').value=''}
 var removed=[];
