@@ -189,12 +189,13 @@ header.top{position:absolute;left:0;right:0;top:0;z-index:5}
 .hero-cta .btn:not(.fill){border:0;border-bottom:1px solid var(--sand);padding:6px 0}
 .logo img{height:46px}
 }
+.logo{display:flex;align-items:center;gap:12px}.logo .lg-word{margin-left:0!important}.logo .lg-mark{height:clamp(34px,3.4vw,46px);width:auto;margin-left:0!important}.logo img{filter:drop-shadow(0 1px 6px rgba(0,0,0,.55))}@media(max-width:860px){.logo .lg-mark{height:32px}.logo .lg-word{height:40px}}
 </style>
 </head>
 <body>
 <header class="top px">
   <nav class="nav">
-    <a href="/" class="logo" aria-label="Heirloom Trades"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a>
+    <a href="/" class="logo" aria-label="Heirloom Trades"><img class="lg-mark" src="/logo-mark.svg" alt="" width="36" height="47"><img class="lg-word" src="/logo-wordmark.svg" alt="Heirloom Trades"></a>
     <div class="links" id="links"><a href="/marketplace">Shop</a><a href="/shops">Dealers</a><a href="/collections">Collections</a><a href="/my-collection">My Collection</a><a href="/blog">Journal</a><a href="/sell-your-gear">Consign</a><a href="/portal">Seller login</a></div>
     <button class="burger" id="burger" aria-label="Menu" onclick="document.getElementById('links').classList.toggle('open')"><span></span><span></span><span></span></button>
   </nav>
