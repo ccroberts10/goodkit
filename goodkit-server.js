@@ -3452,7 +3452,7 @@ app.get('/listing/:idslug', (req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.send(`<!doctype html>
 <html lang="en">
-<head>
+<head><link rel="stylesheet" href="/wm.css">
   <meta charset="UTF-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>${title}</title>
@@ -3561,7 +3561,7 @@ app.get('/listing/:idslug', (req, res) => {
 <div class="container">
   <div class="layout">
     <div class="gallery">
-      ${photos[0] ? `<img class="gallery-main" id="mainPhoto" src="${SITE_URL}${photos[0]}" alt="${listing.title} - ${listing.condition} condition - $${price}">` : `<div class="gallery-main" style="display:flex;align-items:center;justify-content:center;font-size:48px;">◉</div>`}
+      ${photos[0] ? `<div class="wm"><img class="gallery-main" id="mainPhoto" src="${SITE_URL}${photos[0]}" alt="${listing.title} - ${listing.condition} condition - $${price}"></div>` : `<div class="gallery-main" style="display:flex;align-items:center;justify-content:center;font-size:48px;">◉</div>`}
       ${photos.length > 1 ? `<div class="gallery-thumbs">${photos.map((p, i) => `<img src="${SITE_URL}${p}" class="${i===0?'active':''}" onclick="setPhoto('${SITE_URL}${p}',this)" alt="${listing.title} photo ${i+1}">`).join('')}</div>` : ''}
     </div>
     <div class="info">
