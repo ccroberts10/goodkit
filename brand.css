@@ -1,0 +1,10 @@
+@import url('https://fonts.googleapis.com/css2?family=Italiana&display=swap');
+.hl{display:inline-flex!important;align-items:center;gap:14px;text-decoration:none}
+.hl .hl-m{display:block;height:46px!important;width:auto!important;margin:0!important;flex:none}
+.hl-w{display:inline-flex;flex-direction:column;align-items:stretch;gap:7px;color:#EDE6D8;line-height:1}
+.hl-w b{font-family:'Italiana','Cormorant Garamond',Georgia,serif;font-weight:400;font-size:31px;letter-spacing:.24em;margin-right:-.24em;white-space:nowrap}
+.hl-w i{font-style:normal;display:flex;align-items:center;gap:10px;font-family:'Italiana','Cormorant Garamond',Georgia,serif;font-size:12.5px;letter-spacing:.62em;color:#CDB68B;white-space:nowrap}
+.hl-w i::before,.hl-w i::after{content:"";flex:1;height:1px;background:#CDB68B;opacity:.55}
+.hl-w i::after{margin-left:-.62em}
+@media(max-width:860px){.hl{gap:11px}.hl .hl-m{height:38px!important}.hl-w b{font-size:24px}.hl-w i{font-size:10.5px;gap:8px}}
+.hl{filter:drop-shadow(0 1px 6px rgba(0,0,0,.5))}

@@ -1685,7 +1685,7 @@ app.get('/listing/action', async (req, res) => {
     res.send(`
       <html>
       <head>
-        <meta charset="utf-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
+        <meta charset="utf-8"><link rel="stylesheet" href="/brand.css"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <title>Heirloom</title>
         <style>
@@ -3453,7 +3453,7 @@ app.get('/listing/:idslug', (req, res) => {
     res.send(`<!doctype html>
 <html lang="en">
 <head><link rel="stylesheet" href="/wm.css">
-  <meta charset="UTF-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
+  <meta charset="UTF-8"><link rel="stylesheet" href="/brand.css"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>${title}</title>
   <meta name="description" content="${desc}">
@@ -3551,7 +3551,7 @@ app.get('/listing/:idslug', (req, res) => {
 </head>
 <body>
 <nav class="nav">
-  <a style="display:flex;align-items:center;gap:10px" class="nav-logo" href="${SITE_URL}" aria-label="Heirloom Trades"><img src="/logo-mark.svg" alt="" style="display:block;height:38px;width:auto"><img src="/logo-wordmark.svg" alt="Heirloom Trades" style="display:block;height:44px;width:auto"></a>
+  <a style="display:flex;align-items:center;gap:10px" class="nav-logo hl" href="${SITE_URL}" aria-label="Heirloom Trades"><img class="hl-m" src="/logo-mark.svg" alt=""><span class="hl-w"><b>HEIRLOOM</b><i>TRADES</i></span></a>
   <div style="display:flex;gap:8px;align-items:center;">
     <a href="${SITE_URL}/about" style="color:#aaa;text-decoration:none;font-size:13px;">About</a>
     <a href="${SITE_URL}/blog" style="color:#aaa;text-decoration:none;font-size:13px;">Journal</a>
@@ -3636,7 +3636,7 @@ app.get('/gear/:categorySlug', (req, res) => {
   res.send(`<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
+  <meta charset="UTF-8"><link rel="stylesheet" href="/brand.css"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>${group.label} for Sale | Native American Art Resale | Heirloom Trades</title>
   <meta name="description" content="${group.desc} Reviewed listings with seller-stated maker details and insured shipping on Heirloom Trades.">
@@ -3710,7 +3710,7 @@ app.get('/gear/:categorySlug', (req, res) => {
 </head>
 <body>
 <nav class="nav">
-  <a style="display:flex;align-items:center;gap:10px" class="nav-logo" href="${SITE_URL}" aria-label="Heirloom Trades"><img src="/logo-mark.svg" alt="" style="display:block;height:38px;width:auto"><img src="/logo-wordmark.svg" alt="Heirloom Trades" style="display:block;height:44px;width:auto"></a>
+  <a style="display:flex;align-items:center;gap:10px" class="nav-logo hl" href="${SITE_URL}" aria-label="Heirloom Trades"><img class="hl-m" src="/logo-mark.svg" alt=""><span class="hl-w"><b>HEIRLOOM</b><i>TRADES</i></span></a>
   <a class="nav-cta" href="${SITE_URL}/marketplace">Shop the collection</a>
 </nav>
 <div class="hero">
@@ -3922,7 +3922,7 @@ app.get('/shop-legacy/:slug', (req, res) => {
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
+  <meta charset="UTF-8"><link rel="stylesheet" href="/brand.css"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${shop.shop_name} | Heirloom Trades</title>
   <meta name="description" content="Pre-owned Native American art from ${shop.shop_name} on Heirloom Trades. Insured shipping. Maker and provenance details are seller-stated.">
@@ -4179,7 +4179,7 @@ app.post('/admin/shop-applications/:id/approve', async (req, res) => {
 app.get('/admin/shops-review', (req, res) => {
   if (req.query.key !== process.env.ADMIN_KEY) return res.status(401).send('Unauthorized');
   res.setHeader('Content-Type', 'text/html');
-  res.send(`<!doctype html><html><head><meta charset="utf-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Shops admin</title>
+  res.send(`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/brand.css"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Shops admin</title>
 <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:14px;color:#222}input,button{font:inherit;padding:10px;margin:4px 0}input{width:100%;box-sizing:border-box}button{cursor:pointer}.c{border:1px solid #ccc;padding:12px;margin:12px 0}.o{background:#f3f0ea;padding:10px;word-break:break-all;font-size:13px;margin-top:8px}</style></head><body>
 <h2>Shops</h2>
 <div class="c"><b>Quick create a shop (you)</b><input id="n" placeholder="Shop name (Heirloom Selects)"><input id="p" placeholder="Contact name"><input id="e" type="email" placeholder="Contact email"><label><input type="checkbox" id="f" checked style="width:auto"> Founding shop (90/10)</label><br><button onclick="qc()">Create and send login link</button><div id="r"></div></div>
@@ -4273,14 +4273,14 @@ app.get('/shops', (req, res) => {
 });
 
 function shopShell({ title, desc, url, body, ld, image }) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/brand.css"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escH(title)}</title><meta name="description" content="${escH(desc)}"><link rel="canonical" href="${escH(url)}">
 <meta name="theme-color" content="#2A2724"><meta property="og:type" content="website"><meta property="og:site_name" content="Heirloom Trades"><meta property="og:title" content="${escH(title)}"><meta property="og:description" content="${escH(desc)}"><meta property="og:url" content="${escH(url)}"><meta property="og:image" content="${escH(image || SITE_URL + '/og-image.png')}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Italiana&display=swap"><link rel="stylesheet" href="/blog/blog.css">
 <style>.sh-top{padding:clamp(40px,6vw,80px) 0 24px}.sh-top .bio{max-width:44em;color:var(--mut)}.badge2{display:inline-block;border:1px solid var(--sand);color:var(--sand);font-size:10.5px;letter-spacing:.28em;text-transform:uppercase;padding:6px 12px;margin-bottom:16px}.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:clamp(14px,2vw,24px);padding:8px 0 clamp(40px,6vw,72px)}.pc{display:block;border:1px solid var(--line);background:var(--bg2);color:var(--tx);border-bottom:1px solid var(--line)}.pc:hover{border-color:var(--sand);color:var(--tx)}.pc .im{aspect-ratio:4/3;background:#1d1a17;overflow:hidden}.pc .im img{width:100%;height:100%;object-fit:cover;display:block}.pc .bd{padding:14px 16px 18px}.pc .tt{font-size:16px;line-height:1.35;margin-bottom:6px}.pc .mt{font-size:12.5px;color:var(--mut);margin-bottom:8px}.pc .pr{font-family:var(--disp);font-size:22px;color:var(--sand)}.pnote{font-size:14px;color:var(--mut);padding-bottom:40px}</style>
 ${ld ? `<script type="application/ld+json">${ld}</script>` : ''}</head><body>
-<header class="bn"><a style="display:flex;align-items:center;gap:10px" class="lg" href="/" aria-label="Heirloom Trades"><img src="/logo-mark.svg" alt="" style="display:block;height:38px;width:auto"><img src="/logo-wordmark.svg" alt="Heirloom Trades"></a><nav aria-label="Main"><a href="/marketplace">Shop</a><a href="/shops">Dealers</a><a href="/collections">Collections</a><a href="/my-collection">My Collection</a><a href="/blog">Journal</a><a href="/sell-your-gear">Consign</a></nav></header>
+<header class="bn"><a style="display:flex;align-items:center;gap:10px" class="lg hl" href="/" aria-label="Heirloom Trades"><img class="hl-m" src="/logo-mark.svg" alt=""><span class="hl-w"><b>HEIRLOOM</b><i>TRADES</i></span></a><nav aria-label="Main"><a href="/marketplace">Shop</a><a href="/shops">Dealers</a><a href="/collections">Collections</a><a href="/my-collection">My Collection</a><a href="/blog">Journal</a><a href="/sell-your-gear">Consign</a></nav></header>
 <main>${body}</main>
 <footer class="bf"><img src="/logo-monogram.svg" alt="Heirloom Trades"><div class="l"><a href="/">Home</a><a href="/marketplace">Collection</a><a href="/shops">Shops</a><a href="/blog">Journal</a><a href="/stories">Stories</a><a href="/for-shops">For shops</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div><small>&copy; 2026 Heirloom Trades</small></footer></body></html>`;
 }
