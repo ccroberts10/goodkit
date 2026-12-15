@@ -1685,7 +1685,7 @@ app.get('/listing/action', async (req, res) => {
     res.send(`
       <html>
       <head>
-        <meta charset="utf-8">
+        <meta charset="utf-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <title>Heirloom</title>
         <style>
@@ -3453,7 +3453,7 @@ app.get('/listing/:idslug', (req, res) => {
     res.send(`<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>${title}</title>
   <meta name="description" content="${desc}">
@@ -3636,7 +3636,7 @@ app.get('/gear/:categorySlug', (req, res) => {
   res.send(`<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>${group.label} for Sale | Native American Art Resale | Heirloom Trades</title>
   <meta name="description" content="${group.desc} Reviewed listings with seller-stated maker details and insured shipping on Heirloom Trades.">
@@ -3922,7 +3922,7 @@ app.get('/shop-legacy/:slug', (req, res) => {
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${shop.shop_name} | Heirloom Trades</title>
   <meta name="description" content="Pre-owned Native American art from ${shop.shop_name} on Heirloom Trades. Insured shipping. Maker and provenance details are seller-stated.">
@@ -4179,7 +4179,7 @@ app.post('/admin/shop-applications/:id/approve', async (req, res) => {
 app.get('/admin/shops-review', (req, res) => {
   if (req.query.key !== process.env.ADMIN_KEY) return res.status(401).send('Unauthorized');
   res.setHeader('Content-Type', 'text/html');
-  res.send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Shops admin</title>
+  res.send(`<!doctype html><html><head><meta charset="utf-8"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Shops admin</title>
 <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:14px;color:#222}input,button{font:inherit;padding:10px;margin:4px 0}input{width:100%;box-sizing:border-box}button{cursor:pointer}.c{border:1px solid #ccc;padding:12px;margin:12px 0}.o{background:#f3f0ea;padding:10px;word-break:break-all;font-size:13px;margin-top:8px}</style></head><body>
 <h2>Shops</h2>
 <div class="c"><b>Quick create a shop (you)</b><input id="n" placeholder="Shop name (Heirloom Selects)"><input id="p" placeholder="Contact name"><input id="e" type="email" placeholder="Contact email"><label><input type="checkbox" id="f" checked style="width:auto"> Founding shop (90/10)</label><br><button onclick="qc()">Create and send login link</button><div id="r"></div></div>
