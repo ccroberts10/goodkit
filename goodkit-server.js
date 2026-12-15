@@ -2897,6 +2897,56 @@ app.get('/admin', (req, res) => {
 });
 
 // Admin home: one page with every review screen and live counts
+
+// ── ADMIN PAGES (HTML, accept ?key=) ─────────────────────────────────────────
+const adminShell = (title, key, body) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escH(title)} - Heirloom Admin</title><body style="margin:0;background:#2A2724;color:#EDE6D8;font-family:Georgia,serif;padding:20px 16px 60px;max-width:900px;margin:auto"><style>a{color:#CDB68B}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 6px;border-bottom:1px solid #CDB68B33;text-align:left;vertical-align:top}th{color:#CDB68B;font-weight:normal;letter-spacing:.08em;font-size:12px;text-transform:uppercase}.b{background:#CDB68B;color:#1d1a17;border:0;padding:8px 12px;border-radius:4px;font:inherit;cursor:pointer}.s{overflow-x:auto}.m{color:#A39B8C;font-size:13px}</style><p><a href="/admin/home?key=${encodeURIComponent(key)}">&larr; Admin home</a></p><h1 style="font-weight:400;margin:6px 0 18px">${escH(title)}</h1>${body}</body>`;
+const dollars = c => '$' + ((c || 0) / 100).toFixed(2);
+app.get('/admin/p/listings', adminAuth, (req, res) => {
+  const k = req.query.key;
+  const rows = db.prepare("SELECT id,title,category,price,status,seller_name,seller_email,created_at FROM listings ORDER BY created_at DESC LIMIT 300").all();
+  const tr = rows.map(l => `<tr><td><a href="/listing/${escH(l.id)}" target="_blank">${escH(l.title)}</a><div class="m">${escH(l.category || '')}</div></td><td>${dollars(l.price)}</td><td>${escH(l.status)}</td><td>${escH(l.seller_name || l.seller_email || '')}</td><td>${l.status === 'approved' ? `<button class="b" onclick="st('${escH(l.id)}','removed')">Remove</button>` : (l.status === 'removed' ? `<button class="b" onclick="st('${escH(l.id)}','approved')">Restore</button>` : '')}</td></tr>`).join('');
+  res.send(adminShell('Listings', k, `<div class="s"><table><tr><th>Piece</th><th>Price</th><th>Status</th><th>Seller</th><th></th></tr>${tr || '<tr><td colspan=5>No listings yet.</td></tr>'}</table></div><script>function st(id,s){if(!confirm(s==='removed'?'Remove this listing from the site?':'Restore this listing?'))return;fetch('/admin/p/listings/'+id+'/status?key=${encodeURIComponent(k)}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:s})}).then(r=>r.json()).then(()=>location.reload())}</script>`));
+});
+app.post('/admin/p/listings/:id/status', adminAuth, (req, res) => {
+  const st = req.body && req.body.status;
+  if (!['approved', 'removed'].includes(st)) return res.status(400).json({ error: 'bad status' });
+  db.prepare('UPDATE listings SET status=? WHERE id=?').run(st, req.params.id);
+  res.json({ success: true });
+});
+app.get('/admin/p/sales', adminAuth, (req, res) => {
+  const k = req.query.key;
+  const rows = db.prepare("SELECT s.id,s.status,s.amount,s.seller_payout,s.platform_payout,s.buyer_email,s.created_at,l.title,l.seller_email FROM sales s LEFT JOIN listings l ON s.listing_id=l.id ORDER BY s.created_at DESC LIMIT 300").all();
+  const done = rows.filter(r => r.status !== 'pending' && r.status !== 'cancelled');
+  const tot = done.reduce((a, r) => a + (r.amount || 0), 0), fee = done.reduce((a, r) => a + (r.platform_payout || 0), 0);
+  const tr = rows.map(r => `<tr><td>${escH(r.title || '')}<div class="m">${escH(r.created_at || '')}</div></td><td>${dollars(r.amount)}</td><td>${dollars(r.seller_payout)}</td><td>${escH(r.status)}</td><td>${escH(r.buyer_email || '')}</td></tr>`).join('');
+  res.send(adminShell('Sales', k, `<p class="m">${done.length} completed &middot; ${dollars(tot)} total &middot; ${dollars(fee)} to Heirloom</p><div class="s"><table><tr><th>Piece</th><th>Amount</th><th>Seller gets</th><th>Status</th><th>Buyer</th></tr>${tr || '<tr><td colspan=5>No sales yet.</td></tr>'}</table></div>`));
+});
+app.get('/admin/p/newsletter', adminAuth, (req, res) => {
+  const k = req.query.key;
+  const rows = db.prepare('SELECT email, source, active, created_at FROM newsletter_subscribers ORDER BY created_at DESC').all();
+  const tr = rows.map(r => `<tr><td>${escH(r.email)}</td><td>${escH(r.source || '')}</td><td>${r.active ? 'yes' : 'no'}</td><td>${escH(r.created_at || '')}</td></tr>`).join('');
+  res.send(adminShell('Newsletter', k, `<p class="m">${rows.length} total &middot; ${rows.filter(r => r.active).length} active &middot; <a href="/admin/newsletter?key=${encodeURIComponent(k)}&format=csv">Download CSV</a></p><div class="s"><table><tr><th>Email</th><th>Source</th><th>Active</th><th>Joined</th></tr>${tr || '<tr><td colspan=4>No subscribers yet.</td></tr>'}</table></div>`));
+});
+app.get('/admin/p/analytics', adminAuth, (req, res) => {
+  const k = req.query.key;
+  const n = sql => { try { return db.prepare(sql).get().n; } catch (e) { return 0; } };
+  const top = db.prepare("SELECT id,title,view_count,status FROM listings ORDER BY view_count DESC LIMIT 15").all();
+  const stat = [['Live listings', n("SELECT COUNT(*) n FROM listings WHERE status='approved'")], ['Waiting for review', n("SELECT COUNT(*) n FROM listings WHERE status='pending_review'")], ['Sold', n("SELECT COUNT(*) n FROM listings WHERE status='sold'")], ['Total views', n("SELECT COALESCE(SUM(view_count),0) n FROM listings")], ['Newsletter signups', n('SELECT COUNT(*) n FROM newsletter_subscribers')], ['Collectors', n('SELECT COUNT(*) n FROM collectors')], ['Collection pieces', n('SELECT COUNT(*) n FROM collection_items')], ['Stories shared', n('SELECT COUNT(*) n FROM art_stories')]];
+  const cards = stat.map(([a, b]) => `<div style="border:1px solid #CDB68B55;padding:14px;border-radius:8px"><div class="m">${a}</div><div style="font-size:28px">${b}</div></div>`).join('');
+  const tr = top.map(l => `<tr><td><a href="/listing/${escH(l.id)}" target="_blank">${escH(l.title)}</a></td><td>${l.view_count || 0}</td><td>${escH(l.status)}</td></tr>`).join('');
+  res.send(adminShell('Analytics', k, `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:24px">${cards}</div><h3 style="font-weight:400">Most viewed</h3><div class="s"><table><tr><th>Listing</th><th>Views</th><th>Status</th></tr>${tr || '<tr><td colspan=3>No views yet.</td></tr>'}</table></div>`));
+});
+app.get('/admin/p/backups', adminAuth, async (req, res) => {
+  const k = req.query.key;
+  let list = '';
+  try {
+    const r = await r2.send(new ListObjectsV2Command({ Bucket: R2_BUCKET, Prefix: 'backups/', MaxKeys: 50 }));
+    list = (r.Contents || []).sort((a, b) => new Date(b.LastModified) - new Date(a.LastModified)).map(f => `<tr><td>${escH(f.Key)}</td><td>${(f.Size / 1024).toFixed(1)} KB</td><td>${escH(String(f.LastModified))}</td></tr>`).join('');
+  } catch (e) { list = `<tr><td colspan=3>Could not read backups: ${escH(e.message)}</td></tr>`; }
+  res.send(adminShell('Backups', k, `<p><button class="b" onclick="this.disabled=true;this.textContent='Backing up...';fetch('/admin/p/backups/run?key=${encodeURIComponent(k)}',{method:'POST'}).then(r=>r.json()).then(()=>location.reload())">Back up now</button></p><div class="s"><table><tr><th>File</th><th>Size</th><th>Saved</th></tr>${list || '<tr><td colspan=3>No backups yet.</td></tr>'}</table></div>`));
+});
+app.post('/admin/p/backups/run', adminAuth, async (req, res) => { res.json(await runBackup()); });
+
 app.get('/admin/home', adminAuth, (req, res) => {
   const n = (sql) => { try { return db.prepare(sql).get().n; } catch (e) { return 0; } };
   const k = encodeURIComponent(req.query.key);
@@ -2905,11 +2955,11 @@ app.get('/admin/home', adminAuth, (req, res) => {
     ['Review stories', '/admin/stories', n("SELECT COUNT(*) n FROM art_stories WHERE status='pending'"), 'waiting', 'Share-your-art submissions'],
     ['Shops and Heirloom Selects', '/admin/shops-review', n("SELECT COUNT(*) n FROM shop_applications WHERE status='pending'"), 'applications', 'Approve shops, create your house shop'],
     ['Collection inquiries', '/admin/leads', n("SELECT COUNT(*) n FROM consign_leads WHERE status='new'"), 'waiting', 'People who want help selling'],
-    ['Live listings', '/admin/listings', n("SELECT COUNT(*) n FROM listings WHERE status='active'"), 'live', 'All listings'],
-    ['Sales', '/admin/sales', n("SELECT COUNT(*) n FROM sales WHERE status NOT IN ('pending','cancelled')"), 'sales', 'Orders and shipping'],
-    ['Newsletter', '/admin/newsletter', n("SELECT COUNT(*) n FROM newsletter_subscribers"), 'subscribers', 'Signups'],
-    ['Analytics', '/admin/analytics', null, '', 'Traffic and activity'],
-    ['Backups', '/admin/backups', null, '', 'Database backups'],
+    ['Live listings', '/admin/p/listings', n("SELECT COUNT(*) n FROM listings WHERE status='approved'"), 'live', 'All listings'],
+    ['Sales', '/admin/p/sales', n("SELECT COUNT(*) n FROM sales WHERE status NOT IN ('pending','cancelled')"), 'sales', 'Orders and shipping'],
+    ['Newsletter', '/admin/p/newsletter', n("SELECT COUNT(*) n FROM newsletter_subscribers"), 'subscribers', 'Signups'],
+    ['Analytics', '/admin/p/analytics', null, '', 'Traffic and activity'],
+    ['Backups', '/admin/p/backups', null, '', 'Database backups'],
     ['Old dashboard', '/admin', null, '', 'Legacy admin page']
   ];
   const card = ([t, u, c, l, d]) => `<a href="${u}${u === '/admin' ? '' : '?key=' + k}" style="display:block;text-decoration:none;color:#EDE6D8;background:#3a3631;border:1px solid #CDB68B55;border-radius:10px;padding:18px 20px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:19px">${t}</b>${c === null ? '' : `<span style="color:${c > 0 && /waiting|applications/.test(l) ? '#e08a63' : '#CDB68B'};font-size:22px">${c} <small style="font-size:12px;letter-spacing:.1em;text-transform:uppercase">${l}</small></span>`}</div><div style="color:#b8b0a2;margin-top:6px;font-size:14px">${d}</div></a>`;
