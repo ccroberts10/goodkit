@@ -2933,6 +2933,18 @@ app.get('/admin/p/newsletter', adminAuth, (req, res) => {
   const tr = rows.map(r => `<tr><td>${escH(r.email)}</td><td>${escH(r.source || '')}</td><td>${r.active ? 'yes' : 'no'}</td><td>${escH(r.created_at || '')}</td></tr>`).join('');
   res.send(adminShell('Newsletter', k, `<p class="m">${rows.length} total &middot; ${rows.filter(r => r.active).length} active &middot; <a href="/admin/newsletter?key=${encodeURIComponent(k)}&format=csv">Download CSV</a></p><div class="s"><table><tr><th>Email</th><th>Source</th><th>Active</th><th>Joined</th></tr>${tr || '<tr><td colspan=4>No subscribers yet.</td></tr>'}</table></div>`));
 });
+app.get('/admin/p/waitlist', adminAuth, (req, res) => {
+  const k = req.query.key;
+  const wl = db.prepare('SELECT email, created_at FROM collector_waitlist ORDER BY created_at DESC').all();
+  const ym = new Date().toISOString().slice(0, 7);
+  const use = db.prepare('SELECT email, n FROM collector_ai_usage WHERE ym=? ORDER BY n DESC LIMIT 25').all(ym);
+  const nCol = db.prepare('SELECT COUNT(*) n FROM collectors').get().n;
+  const nItems = db.prepare('SELECT COUNT(*) n FROM collection_items').get().n;
+  const totalAi = use.reduce((t, r) => t + r.n, 0);
+  const t1 = wl.map(r => `<tr><td>${escH(r.email)}</td><td>${escH(r.created_at || '')}</td></tr>`).join('');
+  const t2 = use.map(r => `<tr><td>${escH(r.email)}</td><td>${r.n}</td></tr>`).join('');
+  res.send(adminShell('Collector Plus', k, `<p class="m">${wl.length} on the waitlist &middot; ${nCol} collectors &middot; ${nItems} pieces cataloged &middot; ${totalAi} AI drafts this month (est. cost about $${(totalAi * 0.03).toFixed(2)}). Free limit: ${AI_FREE_PER_MONTH} per month each.</p><h3 style="font-weight:400">Waitlist</h3><div class="s"><table><tr><th>Email</th><th>Joined</th></tr>${t1 || '<tr><td colspan=2>No one yet</td></tr>'}</table></div><h3 style="font-weight:400">AI drafts used this month (top 25)</h3><div class="s"><table><tr><th>Email</th><th>Drafts</th></tr>${t2 || '<tr><td colspan=2>None yet</td></tr>'}</table></div>`));
+});
 app.get('/admin/p/analytics', adminAuth, (req, res) => {
   const k = req.query.key;
   const n = sql => { try { return db.prepare(sql).get().n; } catch (e) { return 0; } };
@@ -2964,6 +2976,7 @@ app.get('/admin/home', adminAuth, (req, res) => {
     ['Live listings', '/admin/p/listings', n("SELECT COUNT(*) n FROM listings WHERE status='approved'"), 'live', 'All listings'],
     ['Sales', '/admin/p/sales', n("SELECT COUNT(*) n FROM sales WHERE status NOT IN ('pending','cancelled')"), 'sales', 'Orders and shipping'],
     ['Newsletter', '/admin/p/newsletter', n("SELECT COUNT(*) n FROM newsletter_subscribers"), 'subscribers', 'Signups'],
+    ['Collector Plus waitlist', '/admin/p/waitlist', n('SELECT COUNT(*) n FROM collector_waitlist'), 'waiting', 'Interest in the paid tier, AI usage'],
     ['Analytics', '/admin/p/analytics', null, '', 'Traffic and activity'],
     ['Backups', '/admin/p/backups', null, '', 'Database backups'],
     ['Old dashboard', '/admin', null, '', 'Legacy admin page']
