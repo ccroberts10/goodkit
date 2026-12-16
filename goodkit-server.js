@@ -4661,6 +4661,56 @@ Rules: Do not say a piece is authentic, genuine, handmade by a named artist, or 
   } catch (err) { console.error('describe error', err.message); res.status(502).json({ error: 'Could not draft a description. Please try again.' }); }
 });
 
+// Rewrites the owner's own description into gallery structure. Adds no new facts.
+app.post('/api/collector/polish', requireCollector, async (req, res) => {
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'AI is not available right now.' });
+    const day = 'polish' + new Date().toISOString().slice(0, 10) + req.collector;
+    const n = (describeCounts.get(day) || 0) + 1;
+    if (n > 40) return res.status(429).json({ error: 'Daily limit reached. Try again tomorrow.' });
+    describeCounts.set(day, n);
+    const b = req.body || {};
+    const draft = cclip(b.description, 3000);
+    if (draft.length < 15) return res.status(400).json({ error: 'Write or draft a description first, then tighten it.' });
+    const facts = [['Title', b.title], ['Category', b.category], ['Size (owner-stated)', b.dimensions], ['Condition', b.condition], ['Materials (owner-stated)', b.materials], ['Maker (owner-stated)', b.maker_name], ['Tribe or pueblo (owner-stated)', b.tribe_affiliation], ['Year (owner-stated)', b.year_made], ['Provenance (owner-stated)', b.provenance], ['Repairs', b.repair_note]].filter(([, v]) => v).map(([k, v]) => `${k}: ${cclip(v, 400)}`).join('\n');
+    const prompt = `You are editing a catalog description of a Native American art piece so it reads like a careful gallery or auction-house entry.
+
+${NATIVE_ART_KNOWLEDGE}
+
+Owner details:
+${facts || 'none'}
+
+Owner's current description:
+"""${draft}"""
+
+Rewrite the description in this order, in plain sentences, 90 to 170 words, no headings, no bullet points:
+1. One opening sentence: object type, style it appears consistent with, size if the owner gave it.
+2. Visual description: colors, layout, motifs, surface or weave, edges, marks.
+3. Materials and construction, only as stated by the owner or clearly visible in the text.
+4. Condition, stated plainly with where any wear or repair is.
+5. Provenance in the owner's words, attributed "the owner states".
+6. A final short sentence that maker, age and origin are owner-stated and not independently verified (only if any are mentioned).
+
+Hard rules: add NO new facts. Use only what is in the owner's description and details above. Do not invent a maker, tribe, date, size, material or provenance. Never say authentic, genuine, rare, museum quality, valuable or investment. Keep every flaw the owner mentioned. Do not use hype words.
+
+Return JSON only with two keys: "description" (the rewrite) and "missing" (up to 4 short strings naming useful facts the owner has not given, such as size, signature or mark, repairs, provenance, condition detail). Return valid JSON and nothing else.`;
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 800, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await r.json();
+    if (!r.ok) { console.error('polish API error', r.status, JSON.stringify(data).slice(0, 300)); return res.status(502).json({ error: 'Could not tighten the description. Please try again.' }); }
+    const txt = (data.content || []).filter(x => x.type === 'text').map(x => x.text).join('');
+    const m = txt.match(/\{[\s\S]*\}/);
+    if (!m) return res.status(502).json({ error: 'Could not tighten the description. Please try again.' });
+    const j = JSON.parse(m[0]);
+    const out = cclip(j.description, 3000);
+    if (!out) return res.status(502).json({ error: 'Could not tighten the description. Please try again.' });
+    const why = screenProhibited(out);
+    res.json({ success: true, description: out, missing: Array.isArray(j.missing) ? j.missing.slice(0, 4).map(x => cclip(x, 80)) : [], flagged: why || '' });
+  } catch (err) { console.error('polish error', err.message); res.status(502).json({ error: 'Could not tighten the description. Please try again.' }); }
+});
+
 const analyzeUpload = (req, res, next) => upload.array('photos', 4)(req, res, err => err ? res.status(400).json({ error: err.message }) : next());
 const COL_CATS = ['Acoma Pottery','Hopi Pottery','Santa Clara Pottery','San Ildefonso Pottery','Zuni Pottery','Micaceous Pottery','Storytellers','Other Pueblo Pottery','Navajo Pottery','Bracelets & Cuffs','Rings','Necklaces','Earrings','Zuni Inlay & Needlepoint','Heishi & Beadwork Jewelry','Concho Belts & Buckles','Navajo Rugs','Navajo Weavings','Blankets & Textiles','Baskets','Katsina Carvings','Fetishes & Carvings','Paintings','Prints & Drawings','Beadwork','Other'];
 app.post('/api/collector/analyze', requireCollector, analyzeUpload, async (req, res) => {

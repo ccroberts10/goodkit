@@ -104,6 +104,8 @@ fieldset{border:1px solid var(--line);padding:14px;display:grid;gap:14px;margin:
 <fieldset><legend>Description</legend>
 <div><button type="button" class="btn sm" id="ai">Draft with AI</button><div class="hint" id="aih">AI looks at your photos and the details above. It does not identify makers or confirm authenticity. Check and edit the draft.</div></div>
 <div><label for="description">Description</label><textarea id="description" name="description" maxlength="3000"></textarea></div>
+<div><button type="button" class="btn sm" id="pol">Tighten into gallery style</button><div class="hint" id="polh">Rewrites what you wrote into a clean catalog entry. It adds no new facts, so add what you know first.</div></div>
+<div id="gck" style="font-family:system-ui,sans-serif;font-size:14px;line-height:1.7"></div>
 <div><label for="design">Design</label><input id="design" name="design" maxlength="300" placeholder="Black-on-white fine-line geometric bands"></div>
 </fieldset>
 <fieldset><legend>Record</legend>
@@ -191,8 +193,8 @@ function fillForm(i){var f=$('ef');['title','category','condition','maker_name',
   $('rrw').style.display=$('rec_repairs').value==='yes'?'':'none';$('hidden').checked=!!(i&&i.hidden);$('photos').value=''}
 var removed=[];
 function drawPhotos(){var ph=editing?editing.photos.filter(function(p){return removed.indexOf(p)<0}):[];$('ephotos').innerHTML=ph.map(function(p){return '<div><img src="'+esc(p)+'" alt=""><button type="button" data-r="'+esc(p)+'">&times;</button></div>'}).join('');
-  Array.prototype.forEach.call($('ephotos').querySelectorAll('[data-r]'),function(b){b.onclick=function(){removed.push(b.dataset.r);drawPhotos()}})}
-function openEd(i){editing=i||null;removed=[];fillForm(i);drawPhotos();$('edt').textContent=i?'Edit piece':'Add a piece';$('edel').style.display=i?'':'none';say('em','');$('ed').style.display='';window.scrollTo(0,0)}
+  Array.prototype.forEach.call($('ephotos').querySelectorAll('[data-r]'),function(b){b.onclick=function(){removed.push(b.dataset.r);drawPhotos();gck()}})}
+function openEd(i){editing=i||null;removed=[];fillForm(i);drawPhotos();$('edt').textContent=i?'Edit piece':'Add a piece';$('edel').style.display=i?'':'none';say('em','');$('ed').style.display='';gck();window.scrollTo(0,0)}
 $('addit').onclick=function(){openEd(null)};$('ec').onclick=function(){$('ed').style.display='none'};
 $('rec_repairs').onchange=function(){$('rrw').style.display=this.value==='yes'?'':'none'};
 function shrink(file){return new Promise(function(res){
@@ -200,6 +202,24 @@ function shrink(file){return new Promise(function(res){
   im.onload=function(){try{var m=1600,w=im.naturalWidth,h=im.naturalHeight,sc=Math.min(1,m/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
     c.toBlob(function(b){URL.revokeObjectURL(u);if(!b){res(file);return}res(new File([b],(file.name||'photo').replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'}))},'image/jpeg',0.82)}catch(e){res(file)}};
   im.onerror=function(){URL.revokeObjectURL(u);res(file)};im.src=u}catch(e){res(file)}})}
+
+function gck(){var n=function(i){return($(i).value||'').trim()};
+  var ph=(editing?editing.photos.filter(function(p){return removed.indexOf(p)<0}).length:0)+$('photos').files.length;
+  var d=n('description'),t=n('title');
+  var rows=[[t.split(/\s+/).filter(Boolean).length>=6,'Specific title (6+ words: type, style, colors, motif, size)'],
+  [!!n('dimensions'),'Size entered'],[ph>=3,'3+ photos (front, back, close-up, marks)'],[d.length>=200,'Description of 200+ characters'],
+  [!!n('condition'),'Condition selected'],[!!n('materials'),'Materials noted'],[!!n('provenance')||!!n('know'),'Where it came from'],
+  [!!n('design')||/sign|mark|stamp|hallmark/i.test(d),'Design or marks noted'],[$('rec_repairs').value!=='',"Repairs answered (none or yes)"]];
+  var done=rows.filter(function(r){return r[0]}).length;
+  $('gck').innerHTML='<b>Gallery checklist: '+done+' of '+rows.length+'</b><br>'+rows.map(function(r){return (r[0]?'&#10003; ':'&#9675; ')+esc(r[1])}).join('<br>')}
+['title','dimensions','photos','description','condition','materials','provenance','know','design','rec_repairs'].forEach(function(i){var e=$(i);if(e){e.addEventListener('input',gck);e.addEventListener('change',gck)}});
+$('pol').onclick=async function(){if(!$('description').value.trim()){$('polh').textContent='Write or draft a description first.';return}
+  if(!confirm('Replace your description with a tightened version? It uses only what you wrote.'))return;
+  $('pol').disabled=true;$('polh').textContent='Tightening...';
+  try{var r=await api('POST','/api/collector/polish',{description:$('description').value,title:$('title').value,category:$('category').value,dimensions:$('dimensions').value,condition:$('condition').value,materials:$('materials').value,maker_name:$('maker_name').value,tribe_affiliation:$('tribe_affiliation').value,year_made:$('year_made').value,provenance:$('provenance').value,repair_note:$('rec_repair_note').value});
+    $('description').value=r.description;gck();
+    $('polh').innerHTML='Done. Read it over before saving.'+(r.flagged?'<br>Note: '+esc(r.flagged):'')+(r.missing&&r.missing.length?'<br>Would make it stronger: '+r.missing.map(esc).join(' &middot; '):'')}
+  catch(x){$('polh').textContent=x.message}$('pol').disabled=false};
 async function saveItem(){var f=$('ef');if(!$('title').value.trim()){throw new Error('Please add a title.')}
   var fd=new FormData(f);fd.delete('photos');
   var fl=$('photos').files;for(var k=0;k<fl.length&&k<6;k++){var small=await shrink(fl[k]);fd.append('photos',small,small.name||('photo'+k+'.jpg'))}
