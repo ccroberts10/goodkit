@@ -140,9 +140,12 @@ function say(id,t,bad){var e=$(id);e.textContent=t||'';e.className='msg'+(bad?' 
 async function api(m,u,b,form){
   var o={method:m,headers:{}};if(TOK)o.headers.Authorization='Bearer '+TOK;
   if(b){if(form)o.body=b;else{o.headers['Content-Type']='application/json';o.body=JSON.stringify(b)}}
-  var r=await fetch(u,o),j={};try{j=await r.json()}catch(e){}
-  if(r.status===401&&TOK&&u.indexOf('/verify')<0){signout(true)}
-  if(!r.ok)throw new Error(j.error||'Something went wrong.');return j}
+  var r;try{r=await fetch(u,o)}catch(e){throw new Error('Could not reach the server. Check your connection and try again. Your changes are still on this page.')}
+  var j={};try{j=await r.json()}catch(e){}
+  if(r.status===401&&TOK&&u.indexOf('/verify')<0){
+    if(m==='GET'){signout(true)}
+    else throw new Error('Your sign-in expired. Keep this page open, open it again in a new tab to sign in, then come back and press Save.')}
+  if(!r.ok)throw new Error(j.error||(r.status===413?'The photos are too large. Try fewer or smaller photos.':r.status===429?'Too many requests. Wait a minute and try again.':r.status>=500?'The server had a problem (error '+r.status+'). Try again in a moment.':'Something went wrong (error '+r.status+').'));return j}
 function show(app){$('login').style.display=app?'none':'';$('app').style.display=app?'':'none'}
 function signout(silent){try{localStorage.removeItem('hl_collector')}catch(e){}TOK=null;show(false);if(!silent)location.href='/my-collection'}
 $('out').onclick=function(){signout()};
@@ -203,7 +206,9 @@ async function saveItem(){var f=$('ef');if(!$('title').value.trim()){throw new E
   fd.delete('hidden');if($('hidden').checked)fd.append('hidden','1');
   if(!editing){if(!$('photos').files.length)throw new Error('Please add at least one photo.');fd.append('collection_id',cur.id)}else fd.append('remove_photos',JSON.stringify(removed));
   var r=await api(editing?'PUT':'POST',editing?'/api/collector/items/'+editing.id:'/api/collector/items',fd,true);
-  var id=editing?editing.id:r.id;await load(true);editing=S.items.filter(function(i){return i.id===id})[0];removed=[];$('photos').value='';drawPhotos();$('edt').textContent='Edit piece';$('edel').style.display='';return editing}
+  var id=editing?editing.id:r.id;
+  try{await load(true)}catch(e){}
+  var fresh=S&&S.items.filter(function(i){return i.id===id})[0];if(fresh)editing=fresh;removed=[];$('photos').value='';drawPhotos();$('edt').textContent='Edit piece';$('edel').style.display='';return editing}
 $('ef').onsubmit=async function(e){e.preventDefault();say('em','Saving...');$('es').disabled=true;try{await saveItem();$('ed').style.display='none'}catch(x){say('em',x.message,1)}$('es').disabled=false};
 $('edel').onclick=async function(){if(!editing||!confirm('Delete this piece?'))return;try{await api('DELETE','/api/collector/items/'+editing.id);$('ed').style.display='none';await load(true)}catch(x){say('em',x.message,1)}};
 $('aif').onclick=async function(){var fl=$('photos').files;if(!$('dimensions').value.trim()){$('aifh').textContent='Enter the size first (above the photos). It is needed for a value estimate.';$('dimensions').focus();return}if(!fl.length){$('aifh').textContent='Add at least one photo.';return}

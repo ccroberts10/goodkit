@@ -946,11 +946,14 @@ app.use((req, res, next) => {
 });
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
+// Behind Railway's proxy: without this every visitor shares the proxy's IP and one rate-limit counter.
+app.set('trust proxy', 1);
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100,
+  max: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.originalUrl.startsWith('/api/collector/'), // signed-in collection work has its own limits
   message: { error: 'Too many requests, please try again later.' }
 });
 
@@ -4563,7 +4566,8 @@ function itemFieldsFromBody(b) {
     hidden: ['1', 'true', 'on'].includes(String(b.hidden)) ? 1 : 0, record: JSON.stringify(buildRecord(b))
   };
 }
-const itemUpload = (req, res, next) => upload.array('photos', 6)(req, res, err => err ? res.status(400).json({ error: err.message }) : next());
+const uploadMsg = (err) => err.code === 'LIMIT_FILE_SIZE' ? 'One of the photos is over 10 MB. Try a smaller photo.' : err.code === 'LIMIT_UNEXPECTED_FILE' ? 'You can add up to 6 photos at a time.' : (err.message === 'Images only' ? 'Only photo files can be added (JPG, PNG, WebP).' : (err.message || 'The photos could not be uploaded.'));
+const itemUpload = (req, res, next) => upload.array('photos', 6)(req, res, err => err ? res.status(400).json({ error: uploadMsg(err) }) : next());
 app.post('/api/collector/items', requireCollector, itemUpload, (req, res) => {
   const fail = (m) => { (req.files || []).forEach(f => fs.unlink(f.path, () => {})); return res.status(400).json({ error: m }); };
   const col = db.prepare('SELECT * FROM collections WHERE id=? AND owner_email=?').get(req.body.collection_id, req.collector);
