@@ -4693,21 +4693,25 @@ Rewrite the description in this order, in plain sentences, 90 to 170 words, no h
 
 Hard rules: add NO new facts. Use only what is in the owner's description and details above. Do not invent a maker, tribe, date, size, material or provenance. Never say authentic, genuine, rare, museum quality, valuable or investment. Keep every flaw the owner mentioned. Do not use hype words.
 
-Return JSON only with two keys: "description" (the rewrite) and "missing" (up to 4 short strings naming useful facts the owner has not given, such as size, signature or mark, repairs, provenance, condition detail). Return valid JSON and nothing else.`;
+Return exactly this plain-text format and nothing else:
+DESCRIPTION:
+<the rewritten description as one paragraph>
+MISSING:
+- <up to 4 short lines naming useful facts the owner has not given, such as size, signature or mark, repairs, provenance, condition detail>`;
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 800, messages: [{ role: 'user', content: prompt }] })
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 1200, messages: [{ role: 'user', content: prompt }] })
     });
     const data = await r.json();
     if (!r.ok) { console.error('polish API error', r.status, JSON.stringify(data).slice(0, 300)); return res.status(502).json({ error: 'Could not tighten the description. Please try again.' }); }
     const txt = (data.content || []).filter(x => x.type === 'text').map(x => x.text).join('');
-    const m = txt.match(/\{[\s\S]*\}/);
-    if (!m) return res.status(502).json({ error: 'Could not tighten the description. Please try again.' });
-    const j = JSON.parse(m[0]);
-    const out = cclip(j.description, 3000);
-    if (!out) return res.status(502).json({ error: 'Could not tighten the description. Please try again.' });
+    const dm = txt.match(/DESCRIPTION:\s*([\s\S]*?)(?:\n\s*MISSING:|$)/i);
+    const out = cclip(dm ? dm[1].replace(/\s*\n\s*/g, ' ') : '', 3000);
+    if (!out) { console.error('polish parse failed:', txt.slice(0, 300)); return res.status(502).json({ error: 'Could not tighten the description. Please try again.' }); }
+    const mm = txt.match(/MISSING:\s*([\s\S]*)$/i);
+    const missing = mm ? mm[1].split('\n').map(x => x.replace(/^[\s\-*\u2022]+/, '').trim()).filter(Boolean).slice(0, 4).map(x => cclip(x, 80)) : [];
     const why = screenProhibited(out);
-    res.json({ success: true, description: out, missing: Array.isArray(j.missing) ? j.missing.slice(0, 4).map(x => cclip(x, 80)) : [], flagged: why || '' });
+    res.json({ success: true, description: out, missing, flagged: why || '' });
   } catch (err) { console.error('polish error', err.message); res.status(502).json({ error: 'Could not tighten the description. Please try again.' }); }
 });
 
