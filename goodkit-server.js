@@ -1164,10 +1164,11 @@ STRICT RULES (these protect sellers and buyers under the federal Indian Arts and
 - Never state or guess the maker, artist, tribe, or pueblo from appearance alone. Only mention a name if a signature, tag, or label is clearly legible in the photo, and then phrase it as "appears to be signed ..." (unverified).
 - Never use the words "authentic", "genuine", "certified", or "handmade by" unless supplied by the seller. You cannot verify authenticity from a photo.
 - Describe form, materials you can see, technique cues, markings, and condition (chips, cracks, repairs, wear) honestly.
+${NATIVE_ART_KNOWLEDGE}
 
 Return ONLY valid JSON with these exact fields:
 {
-  "title": "concise descriptive title (object type + visible style/material + key feature, 4-8 words; no maker or tribe unless a legible signature is visible)",
+  "title": "specific descriptive title following the TITLE FORMULA above (object type + style it appears consistent with + colors + motif or technique + size if known, 6-12 words; no maker or tribe unless a legible signature is visible)",
   "category": "one of: Acoma Pottery, Hopi Pottery, Santa Clara Pottery, San Ildefonso Pottery, Zuni Pottery, Micaceous Pottery, Storytellers, Other Pueblo Pottery, Bracelets & Cuffs, Rings, Necklaces, Earrings, Zuni Inlay & Needlepoint, Heishi & Beadwork Jewelry, Concho Belts & Buckles, Navajo Rugs, Navajo Weavings, Blankets & Textiles, Baskets, Katsina Carvings, Fetishes & Carvings, Paintings, Prints & Drawings, Beadwork, Other (choose a category only when the style is clearly visible; otherwise Other)",
   "condition": "one of: New, Like New, Good, Fair, Poor",
   "description": "2-4 sentences describing only what is visible: form, size cues, materials, decoration, markings, and any visible damage or repair. Be honest about wear. Do not claim a maker, tribe, age, or authenticity.",
@@ -1889,12 +1890,14 @@ Condition: ${condition || 'Good'}
 Materials (seller-stated): ${materials || 'not stated'}
 Keywords: ${keywords || ''}
 
+${NATIVE_ART_KNOWLEDGE}
+
 Rules: describe only what the title, condition and seller-stated details above say. Do NOT state or imply who made it, which tribe or pueblo it comes from, its age, or that it is authentic, genuine or handmade, unless it appears in the details above, and then attribute it with "the seller states". No hype words. Return only the description text, no quotes, no labels.`;
 
         const seoResp = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 200, messages: [{ role: 'user', content: seoPrompt }] })
+          body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 260, messages: [{ role: 'user', content: seoPrompt }] })
         });
         const seoData = await seoResp.json();
         const generated = seoData.content?.[0]?.text?.trim();
@@ -4466,6 +4469,7 @@ try { db.exec('ALTER TABLE collections ADD COLUMN feature_home INTEGER DEFAULT 1
 try { db.exec('ALTER TABLE collection_items ADD COLUMN region TEXT'); } catch (e) {}
 const collectorLoginLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many sign-in requests. Try again later.' } });
 const commentLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'You are commenting too fast. Try again later.' } });
+const NATIVE_ART_KNOWLEDGE = require('./native-art-knowledge.js');
 const cclip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const safeNext = n => (typeof n === 'string' && /^\/[A-Za-z0-9\-_\/?=&.]*$/.test(n) && !n.startsWith('//')) ? n : '/my-collection';
 function collectorAuth(req) {
@@ -4629,6 +4633,8 @@ app.post('/api/collector/describe', requireCollector, async (req, res) => {
 
 ${facts || 'No details provided.'}
 
+${NATIVE_ART_KNOWLEDGE}
+
 Write JSON only, with these keys:
 "title": a specific, catalog-style title of 6 to 12 words naming the object type, the style it appears consistent with, dominant colors and main motif, plus the owner's size if given. Never use a maker or tribe name or generic wording like "woven textile" when a specific type is clear.
 "description": 3 to 5 plain sentences: object type and scale (owner's size if given), colors, motifs and layout, visible construction details (weave, edge finish, tassels, stone setting, stamp work, firing marks) and visible condition. Use specific Southwest vocabulary where the photos support it and word style as "appears consistent with". Attribute maker, tribe, age and origin to the owner ("the owner states") and never present them as established. End with one sentence naming the regional or stylistic tradition the visible features resemble (for example Chinle, Wide Ruins, Ganado, Two Grey Hills, Yei, Storm Pattern, Hopi overlay, Zuni needlepoint), worded "the [features] resemble the [X] style", and state that style resemblance does not establish who made it or where. If no tradition is clear, omit this sentence.
@@ -4681,6 +4687,8 @@ app.post('/api/collector/analyze', requireCollector, analyzeUpload, async (req, 
 
 Owner-stated size: ${ownerSize || 'not given'}. Owner-selected category: ${ownerCat || 'not given'}.
 Everything the owner says they know (treat as owner-stated, attribute with "the owner states", never as established fact): ${ownerKnow || 'nothing given'}. Other owner-stated details: ${ownerBits || 'none'}. Use the owner's size for the value estimate. If the piece is a weaving, rug or textile and no size is given, leave estimated_value empty.
+
+${NATIVE_ART_KNOWLEDGE}
 
 Write JSON only, with these keys:
 "title": a specific, catalog-style title of 6 to 12 words that names the object type, the style it appears consistent with, the dominant colors, and the main motif, plus the owner's size if given. Example: "Small pictorial weaving, Yei-style figures and corn, green on cream, 12 x 8 in". Never use a maker or tribe name. Never use generic wording like "woven textile" or "piece" when a specific type (rug, sampler, mat, wall hanging, jar, bowl, cuff, buckle) is clear.
