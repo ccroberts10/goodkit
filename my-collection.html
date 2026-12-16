@@ -92,7 +92,7 @@ fieldset{border:1px solid var(--line);padding:14px;display:grid;gap:14px;margin:
 <div class="row"><div><label for="region">Region or place (if known)</label><input id="region" name="region" maxlength="120" placeholder="Example: Hopi mesas, Gallup NM, Four Corners"></div><div><label for="condition">Condition</label><select id="condition" name="condition"><option value="">Select</option><option>Excellent</option><option>Good</option><option>Fair</option></select></div></div>
 <div><label for="know">Everything you know about it</label><textarea id="know" rows="4" maxlength="1500" placeholder="Where you got it, what you were told, who made it, when, any stamps or tags, repairs, stories. The more you add, the better the AI draft."></textarea><div class="hint">The AI uses this and labels it "the owner states." Anything you write can appear in the description. Put private details in Private notes.</div></div>
 <div><label for="photos">Add photos</label><input id="photos" name="photos" type="file" accept="image/*" multiple><div class="hint">Front, back, base or signature, and any damage. Up to 8 per piece.</div><div class="ph" id="ephotos"></div></div>
-<div><button type="button" class="btn sm fill" id="aif">Fill in from my photos</button><div class="hint" id="aifh">Enter the size, add photos, then tap this. AI suggests a title, category, materials and a description. It never identifies makers or confirms authenticity, and it only fills blank boxes.</div></div>
+<div><button type="button" class="btn sm fill" id="aif">Fill in from my photos</button><div class="hint" id="aifh">Enter the size, add photos, then tap this. AI suggests a title, category, materials and a description. It never identifies makers or confirms authenticity, and it only fills blank boxes.</div><div class="hint" id="aiq"></div></div>
 <div><label for="title">Title</label><input id="title" name="title" maxlength="140" required></div>
 <div class="row"><div><label for="category">Category</label><select id="category" name="category"><option value="">Select</option><option>Acoma Pottery</option><option>Hopi Pottery</option><option>Santa Clara Pottery</option><option>San Ildefonso Pottery</option><option>Zuni Pottery</option><option>Micaceous Pottery</option><option>Storytellers</option><option>Other Pueblo Pottery</option><option>Navajo Pottery</option><option>Bracelets &amp; Cuffs</option><option>Rings</option><option>Necklaces</option><option>Earrings</option><option>Zuni Inlay &amp; Needlepoint</option><option>Heishi &amp; Beadwork Jewelry</option><option>Concho Belts &amp; Buckles</option><option>Navajo Rugs</option><option>Navajo Weavings</option><option>Blankets &amp; Textiles</option><option>Baskets</option><option>Katsina Carvings</option><option>Fetishes &amp; Carvings</option><option>Paintings</option><option>Prints &amp; Drawings</option><option>Beadwork</option><option>Other</option></select></div><div></div></div>
 </fieldset>
@@ -160,7 +160,7 @@ async function boot(){
     if(v.next&&v.next!=='/my-collection'){location.replace(v.next);return}history.replaceState(null,'','/my-collection')}catch(x){show(false);say('lm',x.message,1);return}}
   if(!TOK){show(false);return}
   try{await load()}catch(x){show(false)}}
-async function load(keep){S=await api('GET','/api/collector/me');show(true);
+async function load(keep){S=await api('GET','/api/collector/me');show(true);aiq();
   $('pn').value=S.me.display_name||'';$('pb').value=S.me.bio||'';
   var id=keep&&cur?cur.id:(cur&&S.collections.some(function(c){return c.id===cur.id})?cur.id:S.collections[0].id);
   cur=S.collections.filter(function(c){return c.id===id})[0]||S.collections[0];
@@ -220,6 +220,13 @@ $('pol').onclick=async function(){if(!$('description').value.trim()){$('polh').t
     $('description').value=r.description;gck();
     $('polh').innerHTML='Done. Read it over before saving.'+(r.flagged?'<br>Note: '+esc(r.flagged):'')+(r.missing&&r.missing.length?'<br>Would make it stronger: '+r.missing.map(esc).join(' &middot; '):'')}
   catch(x){$('polh').textContent=x.message}$('pol').disabled=false};
+
+function aiq(){var a=S&&S.ai,e=$('aiq');if(!e)return;if(!a||a.unlimited){e.innerHTML='';return}
+  var left=Math.max(0,a.limit-a.used);
+  if(left>0){e.innerHTML='Free plan: '+a.used+' of '+a.limit+' AI drafts used this month. Cataloging, photos, tags and sharing are always free and unlimited.';return}
+  e.innerHTML='You have used your '+a.limit+' free AI drafts this month. They reset on the 1st. <b>Collector Plus</b> ($4 a month or $29 a year) is coming with unlimited AI drafts. <button type="button" class="btn sm" id="wl" style="margin-top:8px">Tell me when it is ready</button>';
+  $('wl').onclick=async function(){$('wl').disabled=true;try{await api('POST','/api/collector/waitlist',{});$('aiq').innerHTML='Thanks. We will email you when Collector Plus is ready.'}catch(x){$('wl').disabled=false;$('aiq').textContent=x.message}}}
+function aiRefresh(){return api('GET','/api/collector/me').then(function(m){if(S)S.ai=m.ai;aiq()}).catch(function(){})}
 async function saveItem(){var f=$('ef');if(!$('title').value.trim()){throw new Error('Please add a title.')}
   var fd=new FormData(f);fd.delete('photos');
   var fl=$('photos').files;for(var k=0;k<fl.length&&k<6;k++){var small=await shrink(fl[k]);fd.append('photos',small,small.name||('photo'+k+'.jpg'))}
@@ -242,12 +249,12 @@ $('aif').onclick=async function(){var fl=$('photos').files;if(!$('dimensions').v
     put('description',d);put('notes',$('know').value);
     var ev=false;if(r.estimated_value&&!$('est_value').value.trim()){$('est_value').value=r.estimated_value;ev=true}
     $('aifh').innerHTML='Filled the blank boxes from '+r.used_photos+' photo'+(r.used_photos>1?'s':'')+'. Check everything, then add what you know (maker, tribe, year).'+(ev?'<br>Private value range is a rough AI guess, not an appraisal. Only you can see it.':'')+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'')}
-  catch(x){$('aifh').textContent='Could not read the photos: '+x.message}$('aif').disabled=false};
+  catch(x){$('aifh').textContent='Could not read the photos: '+x.message}aiRefresh();$('aif').disabled=false};
 $('ai').onclick=async function(){var f=$('ef');if($('description').value.trim()&&!confirm('Replace the current description with an AI draft?'))return;
   $('aih').textContent='Saving, then drafting. This takes a few seconds...';$('ai').disabled=true;
   try{var it=await saveItem();var r=await api('POST','/api/collector/describe',{region:$('region').value,know:$('know').value,title:$('title').value,category:$('category').value,maker_name:$('maker_name').value,tribe_affiliation:$('tribe_affiliation').value,year_made:$('year_made').value,materials:$('materials').value,dimensions:$('dimensions').value,condition:$('condition').value,provenance:$('provenance').value,photos:it.photos});
     $('description').value=r.description;if(!$('design').value)$('design').value=r.design;if(r.title&&confirm('Also replace the title with: '+r.title+' ?'))$('title').value=r.title;
-    $('aih').innerHTML='Draft ready'+(r.type?' (appears: '+esc(r.type)+')':'')+'. Check and edit it before saving.'+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'');say('em','')}catch(x){$('aih').textContent='Could not draft: '+x.message}$('ai').disabled=false};
+    $('aih').innerHTML='Draft ready'+(r.type?' (appears: '+esc(r.type)+')':'')+'. Check and edit it before saving.'+(r.questions&&r.questions.length?'<br>Worth checking: '+r.questions.map(esc).join(' &middot; '):'');say('em','')}catch(x){$('aih').textContent='Could not draft: '+x.message}aiRefresh();$('ai').disabled=false};
 
 $('prt').onclick=function(){var its=colItems();if(!its.length){alert('Add a piece first.');return}
   $('plist').innerHTML=its.map(function(i){return '<label class="ck"><input type="checkbox" class="pk" value="'+i.id+'" checked><span>'+esc(i.title)+'</span></label>'}).join('');$('pm2').style.display=''};

@@ -4473,6 +4473,19 @@ try { db.exec('ALTER TABLE collection_items ADD COLUMN region TEXT'); } catch (e
 const collectorLoginLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many sign-in requests. Try again later.' } });
 const commentLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'You are commenting too fast. Try again later.' } });
 const NATIVE_ART_KNOWLEDGE = require('./native-art-knowledge.js');
+db.exec(`CREATE TABLE IF NOT EXISTS collector_ai_usage (email TEXT, ym TEXT, n INTEGER DEFAULT 0, PRIMARY KEY (email, ym));
+CREATE TABLE IF NOT EXISTS collector_waitlist (email TEXT PRIMARY KEY, created_at TEXT DEFAULT (datetime('now')))`);
+// Free tier: photo-based AI drafts per month. Set COLLECTOR_AI_FREE to change, COLLECTOR_AI_UNLIMITED (comma-separated emails) for exempt accounts.
+const AI_FREE_PER_MONTH = parseInt(process.env.COLLECTOR_AI_FREE || '10', 10) || 10;
+const aiUnlimited = (email) => String(process.env.COLLECTOR_AI_UNLIMITED || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean).includes(String(email).toLowerCase());
+const aiYm = () => new Date().toISOString().slice(0, 7);
+function aiQuota(email) {
+  const row = db.prepare('SELECT n FROM collector_ai_usage WHERE email=? AND ym=?').get(email, aiYm());
+  const used = row ? row.n : 0, unlimited = aiUnlimited(email);
+  return { used, limit: AI_FREE_PER_MONTH, unlimited, left: unlimited ? 999 : Math.max(0, AI_FREE_PER_MONTH - used) };
+}
+const aiCount = (email) => db.prepare('INSERT INTO collector_ai_usage (email,ym,n) VALUES (?,?,1) ON CONFLICT(email,ym) DO UPDATE SET n=n+1').run(email, aiYm());
+const aiLimitMsg = () => `You have used your ${AI_FREE_PER_MONTH} free AI drafts for this month. They reset on the 1st. Everything else, including cataloging, photos, tags and sharing, stays free and unlimited.`;
 const cclip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const safeNext = n => (typeof n === 'string' && /^\/[A-Za-z0-9\-_\/?=&.]*$/.test(n) && !n.startsWith('//')) ? n : '/my-collection';
 function collectorAuth(req) {
@@ -4517,7 +4530,7 @@ app.get('/api/collector/me', requireCollector, (req, res) => {
   const me = db.prepare('SELECT email, display_name, bio FROM collectors WHERE email=?').get(req.collector) || { email: req.collector };
   const collections = db.prepare('SELECT * FROM collections WHERE owner_email=? ORDER BY created_at').all(req.collector);
   const items = db.prepare('SELECT * FROM collection_items WHERE owner_email=? ORDER BY created_at DESC').all(req.collector);
-  res.json({ me, collections, items: items.map(i => ({ ...i, photos: JSON.parse(i.photos || '[]'), record: JSON.parse(i.record || '{}') })), site: SITE_URL });
+  res.json({ me, collections, items: items.map(i => ({ ...i, photos: JSON.parse(i.photos || '[]'), record: JSON.parse(i.record || '{}') })), ai: aiQuota(req.collector), site: SITE_URL });
 });
 app.put('/api/collector/profile', requireCollector, (req, res) => {
   db.prepare('INSERT INTO collectors (email,display_name,bio) VALUES (?,?,?) ON CONFLICT(email) DO UPDATE SET display_name=excluded.display_name, bio=excluded.bio')
@@ -4615,6 +4628,7 @@ const describeCounts = new Map();
 app.post('/api/collector/describe', requireCollector, async (req, res) => {
   try {
     if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'AI drafting is not available right now.' });
+    if (aiQuota(req.collector).left <= 0) return res.status(402).json({ error: aiLimitMsg(), upgrade: true });
     const day = new Date().toISOString().slice(0, 10) + req.collector;
     const n = (describeCounts.get(day) || 0) + 1;
     if (n > 25) return res.status(429).json({ error: 'Daily drafting limit reached. Try again tomorrow.' });
@@ -4657,10 +4671,15 @@ Rules: Do not say a piece is authentic, genuine, handmade by a named artist, or 
     const m = txt.match(/\{[\s\S]*\}/);
     if (!m) return res.status(502).json({ error: 'Could not draft a description. Please try again.' });
     const j = JSON.parse(m[0]);
+    aiCount(req.collector);
     res.json({ success: true, title: cclip(j.title, 140), description: cclip(j.description, 1200), design: cclip(j.design, 200), type: cclip(j.type, 200), questions: Array.isArray(j.questions) ? j.questions.slice(0, 3).map(q => cclip(q, 160)) : [], used_photos: images.length });
   } catch (err) { console.error('describe error', err.message); res.status(502).json({ error: 'Could not draft a description. Please try again.' }); }
 });
 
+app.post('/api/collector/waitlist', requireCollector, (req, res) => {
+  db.prepare('INSERT OR IGNORE INTO collector_waitlist (email) VALUES (?)').run(req.collector);
+  res.json({ success: true });
+});
 // Rewrites the owner's own description into gallery structure. Adds no new facts.
 app.post('/api/collector/polish', requireCollector, async (req, res) => {
   try {
@@ -4722,6 +4741,7 @@ app.post('/api/collector/analyze', requireCollector, analyzeUpload, async (req, 
   const cleanup = () => files.forEach(f => fs.unlink(f.path, () => {}));
   try {
     if (!process.env.ANTHROPIC_API_KEY) { cleanup(); return res.status(503).json({ error: 'AI help is not available right now.' }); }
+    if (aiQuota(req.collector).left <= 0) { cleanup(); return res.status(402).json({ error: aiLimitMsg(), upgrade: true }); }
     const day = new Date().toISOString().slice(0, 10) + req.collector;
     const n = (describeCounts.get(day) || 0) + 1;
     if (n > 25) { cleanup(); return res.status(429).json({ error: 'Daily AI limit reached. Try again tomorrow.' }); }
@@ -4772,6 +4792,7 @@ Rules: Never say a piece is authentic, genuine, handmade by a named artist, or v
     const j = JSON.parse(m[0]);
     const prohibited = screenProhibited(j.title, j.description, j.materials);
     if (prohibited) return res.status(422).json({ error: 'This piece cannot be recorded here. ' + prohibited });
+    aiCount(req.collector);
     res.json({ success: true, title: cclip(j.title, 140), category: COL_CATS.includes(j.category) ? j.category : '', materials: cclip(j.materials, 300), design: cclip(j.design, 200), marks: cclip(j.marks, 200), condition_note: cclip(j.condition_note, 200), description: cclip(j.description, 1000), estimated_value: cclip(j.estimated_value, 60), questions: Array.isArray(j.questions) ? j.questions.slice(0, 3).map(q => cclip(q, 160)) : [], used_photos: images.length });
   } catch (err) { cleanup(); console.error('analyze error', err.message); res.status(502).json({ error: 'Could not read the photos. Please try again.' }); }
 });
