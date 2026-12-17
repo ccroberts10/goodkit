@@ -105,6 +105,11 @@ fieldset{border:1px solid var(--line);padding:14px;display:grid;gap:14px;margin:
 <div><button type="button" class="btn sm" id="ai">Draft with AI</button><div class="hint" id="aih">AI looks at your photos and the details above. It does not identify makers or confirm authenticity. Check and edit the draft.</div></div>
 <div><label for="description">Description</label><textarea id="description" name="description" maxlength="3000"></textarea></div>
 <div><button type="button" class="btn sm" id="pol">Tighten into gallery style</button><div class="hint" id="polh">Rewrites what you wrote into a clean catalog entry. It adds no new facts, so add what you know first.</div></div>
+<details id="tc" style="margin:10px 0"><summary style="cursor:pointer;font-weight:600">Weaving? Add a thread count</summary>
+<div class="hint" style="margin:6px 0">Thread count is how tightly a rug is woven: how many threads fit in one inch. Collectors and buyers use it to judge fineness. Lay a ruler across the rug, count the threads in 1 to 2 inches, and enter it below. Warp threads run the length of the rug (look at the fringe), weft threads run side to side. A larger span gives a better count.</div>
+<div class="row"><div><label for="tc_wn">Warp threads counted</label><input id="tc_wn" type="number" min="1" inputmode="decimal"></div><div><label for="tc_wi">Over how many inches</label><input id="tc_wi" type="number" min="0.25" step="0.25" inputmode="decimal"></div></div>
+<div class="row"><div><label for="tc_fn">Weft rows counted</label><input id="tc_fn" type="number" min="1" inputmode="decimal"></div><div><label for="tc_fi">Over how many inches</label><input id="tc_fi" type="number" min="0.25" step="0.25" inputmode="decimal"></div></div>
+<div class="hint" id="tcr"></div><button type="button" class="btn sm" id="tcb">Add to description</button></details>
 <div id="gck" style="font-family:system-ui,sans-serif;font-size:14px;line-height:1.7"></div>
 <div><label for="design">Design</label><input id="design" name="design" maxlength="300" placeholder="Black-on-white fine-line geometric bands"></div>
 </fieldset>
@@ -213,6 +218,14 @@ function gck(){var n=function(i){return($(i).value||'').trim()};
   var done=rows.filter(function(r){return r[0]}).length;
   $('gck').innerHTML='<b>Gallery checklist: '+done+' of '+rows.length+'</b><br>'+rows.map(function(r){return (r[0]?'&#10003; ':'&#9675; ')+esc(r[1])}).join('<br>')}
 ['title','dimensions','photos','description','condition','materials','provenance','know','design','rec_repairs'].forEach(function(i){var e=$(i);if(e){e.addEventListener('input',gck);e.addEventListener('change',gck)}});
+
+function tcv(){var f=function(a,b){a=parseFloat($(a).value);b=parseFloat($(b).value);return a>0&&b>0?Math.round(a/b*10)/10:null};return{w:f('tc_wn','tc_wi'),f:f('tc_fn','tc_fi')}}
+function tcShow(){var v=tcv(),t=[];if(v.w)t.push(v.w+' warps per inch');if(v.f)t.push(v.f+' wefts per inch');$('tcr').textContent=t.length?'Works out to '+t.join(' and ')+'.':''}
+['tc_wn','tc_wi','tc_fn','tc_fi'].forEach(function(i){$(i).addEventListener('input',tcShow)});
+$('tcb').onclick=function(){var v=tcv();if(!v.w&&!v.f){$('tcr').textContent='Enter a count and the inches it covers.';return}
+  var t=[];if(v.w)t.push(v.w+' warps');if(v.f)t.push(v.f+' wefts');
+  var line='Owner-counted thread count: approximately '+t.join(' and ')+' per inch.';
+  var d=$('description');d.value=d.value.replace(/\s*Owner-counted thread count:[^\n]*?per inch\./,'').replace(/\s+$/,'');d.value+=(d.value?'\n\n':'')+line;gck();$('tcr').textContent='Added to your description.'};
 $('pol').onclick=async function(){if(!$('description').value.trim()){$('polh').textContent='Write or draft a description first.';return}
   if(!confirm('Replace your description with a tightened version? It uses only what you wrote.'))return;
   $('pol').disabled=true;$('polh').textContent='Tightening...';
